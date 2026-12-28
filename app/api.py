@@ -1,0 +1,134 @@
+from typing import Annotated
+from fastapi import FastAPI, Depends, Request, Query, APIRouter
+from fastapi.responses import JSONResponse
+from fastapi.exceptions import RequestValidationError
+from sqlalchemy.exc import IntegrityError
+from pydantic import BaseModel, Field, PositiveInt
+from . import catalog
+from .auth import Actor, actor, identity, session, uid, login, write
+from .db import rows, Problem
+
+app = FastAPI(title="StorePilot")
+api = APIRouter(prefix="/api/v1")
+User = Annotated[Actor, Depends(actor)]
+DB = Annotated[object, Depends(session, scope="function")]
+
+
+@app.middleware("http")
+async def trace(request: Request, call_next):
+    request.state.rid = uid()
+    response = await call_next(request)
+    response.headers["X-Request-ID"] = request.state.rid
+    return response
+
+
+@app.exception_handler(Problem)
+async def error(request, exc):
+    return JSONResponse(
+        dict(code=exc.code, message=exc.detail, request_id=request.state.rid),
+        status_code=exc.status,
+    )
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid(request, exc):
+    return await error(request, Problem(422, "params", "请求参数不合法"))
+
+
+@app.exception_handler(IntegrityError)
+async def conflict(request, exc):
+    return await error(request, Problem(409, "conflict", "数据冲突"))
+
+
+class Credentials(BaseModel):
+    login: str
+    password: str
+
+
+@api.post("/auth")
+async def authenticate(data: Credentials, db: DB):
+    return {"token": await login(db, data.login, data.password)}
+
+
+@api.get("/stores")
+@api.get("/me")
+async def me(db: DB, user=Depends(identity)):
+    return dict(
+        user=user,
+        stores=await rows(db, "select store,role from members where login=:u", u=user),
+    )
+
+
+class Product(BaseModel):
+    sku: str = Field(pattern="^[A-Za-z0-9_-]{1,40}$")
+    name: str = Field(min_length=1, max_length=80)
+    stock: int = Field(ge=0, le=10000000)
+
+
+class Change(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    active: bool
+
+
+@api.post("/products")
+async def add(a: User, data: Product, r: Request):
+    a.manager()
+    return await write(a, r, lambda: catalog.create(a.db, a.store, **data.model_dump()))
+
+
+@api.patch("/products/{sku}")
+async def change(a: User, sku: str, data: Change, r: Request):
+    a.manager()
+    return await write(
+        a, r, lambda: catalog.edit(a.db, a.store, sku, **data.model_dump())
+    )
+
+
+@api.get("/products")
+async def products(
+    a: User, offset: int = Query(0, ge=0), limit: int = Query(20, ge=1, le=100)
+):
+    return await catalog.page(a.db, a.store, offset, limit)
+
+
+@api.get("/inventory")
+async def inventory(a: User, sku: str | None = None, low: bool = False):
+    return await catalog.facts(a.db, a.store, sku, low)
+
+
+@api.post("/sales")
+async def sell(
+    a: User, r: Request, lines: Annotated[dict[str, PositiveInt], Field(min_length=1)]
+):
+    return await write(a, r, lambda: catalog.sell(a.db, a.store, lines))
+
+
+@api.post("/refunds")
+async def refund(a: User, r: Request, data: dict[str, PositiveInt]):
+    if set(data) != {"sale", "qty"}:
+        raise Problem(422, "params", "需要 sale 和 qty")
+    return await write(a, r, lambda: catalog.refund(a.db, a.store, **data))
+
+
+@api.post("/conversations")
+async def new(a: User, r: Request):
+    async def action():
+        cid = uid()
+        await rows(
+            a.db,
+            "insert into conversations(id,store,owner) values(:i,:s,:u)",
+            i=cid,
+            s=a.store,
+            u=a.user,
+        )
+        return {"conversation_id": cid}
+
+    return await write(a, r, action)
+
+
+@api.get("/conversations/{cid}")
+async def history(a: User, cid: str):
+    return await a.conversation(cid)
+
+
+app.include_router(api)

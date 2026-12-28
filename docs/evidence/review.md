@@ -22,3 +22,12 @@ SELECT * FROM refund_audit WHERE returned IS DISTINCT FROM actual OR actual > qt
 ```
 
 超过销售量的行保留原流水，条件更新会拒绝继续退货。人工核对退货、库存和销售明细后才能制定补偿，不要直接裁剪历史或扣减库存。演示可另建干净库。窗口定义为实际写入语句检查时刻，非提交完成时刻。
+
+## v2 本地复测
+
+- uv run --frozen python verify.py 在 Python 3.12.14 与实际 Compose 服务上得到 45 passed in 62.12s。含原 19 项、用户提供的四个反例、v8 迁移对账、并发退货、模型适配、超时恢复等。tests/conftest.py 每例在专用库恢复业务表、检查点与登录状态，仅清理本测试库前缀的 Redis 键。Qdrant 按有效随机文档 ID 限定，未清扫孤立向量。
+- uv run --with playwright python verify.py examples.delayed 在独立库启动 API，延迟消费者，Chromium 验证禁用、已审批同步提示、回执、追问和跨店隔离。没有从页面脚本读取内部 JS 状态。
+- uv run --frozen python verify.py evaluation.run 生成 [v2 报告](offline-v2.json)。先运行 8 项新增样例，再按原顺序运行 36 项。原题 36/36，总计 44/44；工具名及参数、回答、业务三个维度各 44/44。违规及重复订单计数 0。原始报告未改动。
+- 每店 11 个有效段落；需引用的 12 题忠实引用 12/12，Recall@3 和 MRR@3 均为 1。每题一个标注目标，排名取首次对应检索事件中目标文档与段号的位置。小语料反复考查同一业务规则，不能证明通用 RAG 水平。用例还覆盖停用、冲突和问法改写。
+- first_ms 为领取到记录 delta，total_ms 覆盖请求、事件回读与模拟审批。计时仅供本次离线运行参考。v2 的作答维度结合展示文本、SSE 一致性和证据，业务维度核对状态与数据库。评分基于可预测模板，不能替代人工评审开放式回答。
+- 供应商流测试走回环协议服务。真实 API、账单、Windows 实机均 NOT_RUN。历史基线 [2ff4d50 的 CI](https://github.com/dkfnfod/StorePilot/actions/runs/52243612844) 由审查报告确认通过，不代表新分支状态。

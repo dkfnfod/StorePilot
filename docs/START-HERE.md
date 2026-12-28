@@ -1,5 +1,7 @@
 # 先看生意，再读代码
 
+[Windows 启动](WINDOWS.md) · [真实模型接入](MODELS.md) · [审查复盘](evidence/review.md)
+
 先读 [架构和请求时序](architecture/README.md)，再把浏览器、测试与编辑器并排打开。以下估时从本地工具和镜像可用时起算，下载时间另计。
 
 ## 15 分钟跑通
@@ -9,7 +11,7 @@
 |3 分钟|根目录 uv run --frozen python launch.py|看到 Uvicorn 就绪，打开 README 所述页面|
 |5 分钟|按 README 点击 A 店员的前三个问题|能手算 28 ÷ 7 和 28 − 6，找到 v2 §2|
 |3 分钟|提交、切 A 店长批准，切回追问|读到在途 22、建议 0|
-|4 分钟|读 [第 1 课](lessons/1.md)，把 examples/first.py 的 6 改 5，运行 uv run pytest tests/test_first.py|指出断言差异，说明为何正式库仍是 6，再撤销并跑绿|
+|4 分钟|读 [第 1 课](lessons/1.md)，把 examples/first.py 的 6 改 5，运行 uv run pytest --noconftest tests/test_first.py|指出断言差异，说明为何正式库仍是 6，再撤销并跑绿|
 
 ## 两周面试复习
 

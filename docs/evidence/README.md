@@ -1,4 +1,5 @@
 # 验收记录
+> 本页为 S09 历史快照。当前版本见 [v2 审查复测](review.md)。旧版 NOT_RUN 表示当时尚未检查远程 CI。
 
 本地 Linux x86_64，Python 3.12.14、uv 0.13.9，PostgreSQL 16.16，redis:7-alpine，qdrant/qdrant:v1.17.0。合成数据 v1，离线替身，业务日期 2026-06-08，Asia/Shanghai。测试以真实服务运行，未用 SQLite 替代竞争验证。
 

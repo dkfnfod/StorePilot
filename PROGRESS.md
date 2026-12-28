@@ -21,3 +21,9 @@ S08 · 缓存与任务租约 · app/cache.py、worker.py，15 通过，专项复
 S09 · 交付 · evaluation/、labs/、docs/、launch.py、.github/workflows/check.yml · 本地 19 项测试、36 项离线评测、浏览器和静态检查通过。详见 [实测报告](docs/evidence/README.md)。下一步复验 `uv run --frozen python verify.py`。
 
 仅真实模型评测待另行授权与配置。远端 CI、Windows 实机未运行。未推送、未部署。学习从 [这里](docs/START-HERE.md) 开始。
+
+## 审查后续 · feature/review-agent-v2
+
+1. 已复现并修复四项 P1 与四项 P2，见 [审查复测](docs/evidence/review.md) 和 migrations/versions/v9.py。
+2. 增加受控模型增量、四轮上下文、工具与用量事件、真实召回记录及三维评分。复验 uv run --frozen python verify.py 和 uv run --frozen python verify.py evaluation.run。
+3. 更新 18 课、架构图、面试复盘、Windows 和模型指南。从 [学习入口](docs/START-HERE.md) 开始。真实供应商测试待明确授权，Windows 待实机验证。保留原版标签，不合并主线。

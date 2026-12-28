@@ -9,7 +9,7 @@ from .domain import calculate
 from .knowledge import guard, rule
 
 
-async def snapshot(db, s, sku):
+async def snapshot(db, s, sku, query="", emit=None):
     await guard(db, s)
     require(
         await one(
@@ -20,13 +20,13 @@ async def snapshot(db, s, sku):
         )
     )
     p = (await facts(db, s, sku))[0]
-    ref = await rule(db, s)
+    ref = await rule(db, s, query, emit)
     qty = calculate(p["net"], p["available"], p["incoming"], ref["target"])["qty"]
     return dict(**p, qty=qty, citation=ref)
 
 
-async def preview(db, s, user, sku):
-    snap = await snapshot(db, s, sku)
+async def preview(db, s, user, sku, query="", emit=None):
+    snap = await snapshot(db, s, sku, query, emit)
     i = uid()
     await rows(
         db,
@@ -61,9 +61,14 @@ async def submit(db, s, user, i, rid=None):
     )
     require(p, 409, "confirm", "请先预览并明确确认")
     await current(db, p)
-    return await one(
-        db, "insert into applications(id,run) values(:i,:r) returning *", i=i, r=rid
+    application = await one(
+        db,
+        "insert into applications(id,run) select id,:r from previews where id=:i and expires>clock_timestamp() returning *",
+        i=i,
+        r=rid,
     )
+    require(application, 409, "stale", "预览已过期")
+    return application
 
 
 async def decide(a, i, version, approve):
@@ -89,9 +94,14 @@ async def decide(a, i, version, approve):
         await current(db, p)
         snap = p["snapshot"]
         args = dict(s=a.store, k=snap["sku"], q=snap["qty"])
-        await rows(
-            db, "insert into orders values(:id,:i,:s,:k,:q)", id=uid(), i=i, **args
+        order = await one(
+            db,
+            "insert into orders select :id,id,:s,:k,:q from previews where id=:i and expires>clock_timestamp() returning id",
+            id=uid(),
+            i=i,
+            **args,
         )
+        require(order, 409, "stale", "审批时预览已过期")
         await rows(
             db,
             "update products set incoming=incoming+:q,rev=rev+1 where store=:s and sku=:k",

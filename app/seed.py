@@ -41,9 +41,9 @@ async def seed():
             a, b = window()
             await rows(
                 db,
-                """insert into sales(store,sku,qty,at,cancelled) values
-            (:s,'TS-BLK-M',30,:a,false),(:s,'TS-BLK-M',80,:a,true),
-            (:s,'TS-BLK-M',16,:b,false),(:s,'TS-BLK-L',14,:a,false)""",
+                """insert into sales(store,sku,qty,at,cancelled,returned) values
+            (:s,'TS-BLK-M',30,:a,false,2),(:s,'TS-BLK-M',80,:a,true,0),
+            (:s,'TS-BLK-M',16,:b,false,0),(:s,'TS-BLK-L',14,:a,false,0)""",
                 s=s,
                 a=a,
                 b=b,

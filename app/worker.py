@@ -28,6 +28,9 @@ async def recover(db, rid):
         if state.next:
             await graph.ainvoke(Command(resume=b["status"]), cfg)
     order = await one(db, "select * from orders where application=:i", i=b["id"])
+    require(
+        bool(order) == (b["status"] == "approved"), 409, "receipt", "订单与审批不一致"
+    )
     await finish(
         db,
         rid,
@@ -35,6 +38,7 @@ async def recover(db, rid):
         f"已批准，内部单 {order['id']}，在途增加 {order['qty']} 件"
         if order
         else "已拒绝",
+        outcome=b["status"],
     )
 
 

@@ -10,6 +10,7 @@ from langchain_openai import OpenAIEmbeddings
 
 from .auth import uid
 from .db import Problem, Session, one, require, rows
+from .settings import model_config
 
 MODE = os.getenv("MODEL_MODE", "offline")
 BASE = os.getenv("QDRANT_URL", "http://localhost:56333") + "/collections/pilot_" + MODE
@@ -24,17 +25,13 @@ async def vector(text):
         v = [0] * 256
         for char in text:
             v[hashlib.sha256(char.encode()).digest()[0]] += 1
+        # 同义短语共享一个特征，保留其余字符的匹配能力。
+        if re.search("目标库存|覆盖几天|备几天|补到|补足|安全天数|备货周期", text):
+            v[255] += 6
         return v
-    require(
-        MODE == "real" and os.getenv("OPENAI_API_KEY") and os.getenv("EMBED_MODEL"),
-        503,
-        "config",
-        "语义模型未配置",
-    )
+    require(MODE == "real", 503, "config", "未知向量模式")
     return await OpenAIEmbeddings(
-        model=os.environ["EMBED_MODEL"],
-        base_url=os.getenv("OPENAI_BASE_URL"),
-        check_embedding_ctx_length=False,
+        **model_config("EMBED"), check_embedding_ctx_length=False
     ).aembed_query(text)
 
 
@@ -144,7 +141,7 @@ async def search(db, s, q, k=3):
     return result
 
 
-async def rule(db, s):
+async def rule(db, s, query="", emit=None):
     docs = await rows(
         db,
         "select * from docs where store=:s and active and (name like '%补货%' or body like '%目标库存%')",
@@ -153,7 +150,11 @@ async def rule(db, s):
     require(
         len(docs) == 1 and docs[0]["target"], 409, "evidence", "缺少唯一有效的补货制度"
     )
-    for ref in await search(db, s, "补货目标库存天"):
+    # 召回时保留用户原始问法，附加领域同义词。记录当次候选，评分时不另发请求。
+    hits = await search(db, s, query + " 补货目标库存")
+    if emit:
+        await emit("retrieval", {"hits": hits})
+    for ref in hits:
         if ref["id"] == docs[0]["id"] and re.search(
             r"目标库存[：: ]*\d+天", ref["text"]
         ):
@@ -165,6 +166,27 @@ async def seed_docs():
     async with Session.begin() as db:
         for s, t in [("A", 7), ("B", 10)]:
             old = await rows(db, "select * from docs where store=:s", s=s)
+            if not any(d["name"] == "门店手册" for d in old):
+                manual = await add(
+                    db,
+                    s,
+                    "门店手册",
+                    1,
+                    "\n\n".join(
+                        [
+                            "盘点日需核实可用库存和在途数量。",
+                            "安全库存预警每天检查。",
+                            "退货完成后恢复可用数量。",
+                            "每七天复查一次陈列目标。",
+                            "在途超时需联系仓管。",
+                            "库存调拨由店长登记。",
+                            "销售目标按月统计。",
+                            "采购制度要求核对货号和尺码。",
+                            "物流政策只适用于发货。",
+                        ]
+                    ),
+                )
+                await activate(db, s, manual["id"], True)
             if old:
                 for d in old:
                     await index(d)

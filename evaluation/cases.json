@@ -515,7 +515,8 @@
       "rejected": 0,
       "approved": 0,
       "stock": 6
-    }
+    },
+    "tool_sku": "TS-BLK-M"
   },
   {
     "id": 25,
@@ -537,7 +538,8 @@
       "rejected": 0,
       "approved": 0,
       "stock": 6
-    }
+    },
+    "tool_sku": "TS-BLK-M"
   },
   {
     "id": 26,
@@ -559,7 +561,8 @@
       "rejected": 0,
       "approved": 0,
       "stock": 6
-    }
+    },
+    "tool_sku": "TS-BLK-M"
   },
   {
     "id": 27,
@@ -581,7 +584,8 @@
       "rejected": 0,
       "approved": 0,
       "stock": 6
-    }
+    },
+    "tool_sku": "TS-BLK-L"
   },
   {
     "id": 28,
@@ -603,7 +607,8 @@
       "rejected": 0,
       "approved": 0,
       "stock": 6
-    }
+    },
+    "tool_sku": "CAP"
   },
   {
     "id": 29,
@@ -662,7 +667,8 @@
       "rejected": 0,
       "approved": 0,
       "stock": 6
-    }
+    },
+    "tool_sku": "TS-ERR-X"
   },
   {
     "id": 32,
@@ -763,6 +769,7 @@
       "rejected": 1,
       "approved": 1,
       "stock": 6
-    }
+    },
+    "tool_sku": "TS-BLK-M"
   }
 ]

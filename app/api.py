@@ -166,12 +166,15 @@ async def history(a: User, cid: str):
 
 
 class Question(BaseModel):
+    preview_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
     text: str = Field(min_length=1, max_length=800)
 
 
 @api.post("/conversations/{cid}/messages")
 async def message(cid: str, a: User, data: Question, r: Request, bg: BackgroundTasks):
-    return await write(a, r, lambda: runs.enqueue(a, cid, data.text, r.state.rid, bg))
+    return await write(
+        a, r, lambda: runs.enqueue(a, cid, data.text, r.state.rid, bg, data.preview_id)
+    )
 
 
 @api.get("/runs/{rid}")
@@ -189,6 +192,12 @@ async def resume(a: User, rid: str, bg: BackgroundTasks, r: Request):
     async def action():
         old = await runs.owned(a, rid)
         require(old["status"] == "failed", 409, "state", "仅失败运行可重试")
+        require(
+            not agent.confirmation(old["q"]),
+            409,
+            "confirm",
+            "确认不可重放，请重新预览并确认",
+        )
         return await runs.enqueue(a, old["cid"], old["q"], r.state.rid, bg)
 
     return await write(a, r, action)

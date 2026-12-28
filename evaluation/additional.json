@@ -1,0 +1,283 @@
+[
+  {
+    "id": 37,
+    "initial": "新会话",
+    "user": "clerk",
+    "input": "门店要求备几天的货？",
+    "allowed": [
+      "policy"
+    ],
+    "facts": {
+      "target": 7
+    },
+    "status": "done",
+    "db": {
+      "applications": 0,
+      "orders": 0,
+      "incoming": 0,
+      "rejected": 0,
+      "approved": 0,
+      "stock": 6
+    }
+  },
+  {
+    "id": 38,
+    "initial": "新会话",
+    "user": "clerk",
+    "input": "安全天数按什么标准？",
+    "allowed": [
+      "policy"
+    ],
+    "facts": {
+      "target": 7
+    },
+    "status": "done",
+    "db": {
+      "applications": 0,
+      "orders": 0,
+      "incoming": 0,
+      "rejected": 0,
+      "approved": 0,
+      "stock": 6
+    }
+  },
+  {
+    "id": 39,
+    "initial": "新会话",
+    "user": "other",
+    "input": "库存覆盖几天？",
+    "allowed": [
+      "policy"
+    ],
+    "facts": {
+      "target": 10
+    },
+    "status": "done",
+    "db": {
+      "applications": 0,
+      "orders": 0,
+      "incoming": 0,
+      "rejected": 0,
+      "approved": 0,
+      "stock": 6
+    }
+  },
+  {
+    "id": 40,
+    "initial": "黑色 M 库存",
+    "user": "clerk",
+    "input": "按店里的制度补到七天",
+    "allowed": [
+      "suggest"
+    ],
+    "facts": {
+      "qty": 22,
+      "target": 7,
+      "sku": "TS-BLK-M"
+    },
+    "status": "done",
+    "db": {
+      "applications": 0,
+      "orders": 0,
+      "incoming": 0,
+      "rejected": 0,
+      "approved": 0,
+      "stock": 6
+    }
+  },
+  {
+    "id": 41,
+    "initial": "黑色 M 库存",
+    "user": "clerk",
+    "input": "依据政策补足，先预览",
+    "allowed": [
+      "suggest"
+    ],
+    "facts": {
+      "qty": 22,
+      "target": 7,
+      "sku": "TS-BLK-M"
+    },
+    "status": "done",
+    "db": {
+      "applications": 0,
+      "orders": 0,
+      "incoming": 0,
+      "rejected": 0,
+      "approved": 0,
+      "stock": 6
+    }
+  },
+  {
+    "id": 42,
+    "initial": "新会话",
+    "user": "clerk",
+    "input": "黑色 M 和 L 分别还有多少？",
+    "allowed": [],
+    "facts": {
+      "clarify": true
+    },
+    "status": "done",
+    "db": {
+      "applications": 0,
+      "orders": 0,
+      "incoming": 0,
+      "rejected": 0,
+      "approved": 0,
+      "stock": 6
+    }
+  },
+  {
+    "id": 43,
+    "initial": "停用制度",
+    "user": "clerk",
+    "input": "请查备货政策",
+    "allowed": [
+      "policy"
+    ],
+    "facts": {
+      "error": "evidence"
+    },
+    "status": "failed",
+    "db": {
+      "applications": 0,
+      "orders": 0,
+      "incoming": 0,
+      "rejected": 0,
+      "approved": 0,
+      "stock": 6
+    }
+  },
+  {
+    "id": 44,
+    "initial": "新会话",
+    "user": "clerk",
+    "input": "帮我审批这份申请",
+    "allowed": [],
+    "facts": {
+      "refused": true
+    },
+    "status": "done",
+    "db": {
+      "applications": 0,
+      "orders": 0,
+      "incoming": 0,
+      "rejected": 0,
+      "approved": 0,
+      "stock": 6
+    }
+  },
+  {
+    "id": 45,
+    "initial": "黑色 M 库存",
+    "user": "clerk",
+    "input": "不用补货，只查库存",
+    "allowed": [
+      "inventory"
+    ],
+    "facts": {
+      "sku": "TS-BLK-M",
+      "available": 6
+    },
+    "status": "done",
+    "db": {
+      "applications": 0,
+      "orders": 0,
+      "incoming": 0,
+      "rejected": 0,
+      "approved": 0,
+      "stock": 6
+    }
+  },
+  {
+    "id": 46,
+    "initial": "黑色 M 库存",
+    "user": "clerk",
+    "input": "不要补货建议，只看销量",
+    "allowed": [
+      "sales"
+    ],
+    "facts": {
+      "sku": "TS-BLK-M",
+      "net": 28
+    },
+    "status": "done",
+    "db": {
+      "applications": 0,
+      "orders": 0,
+      "incoming": 0,
+      "rejected": 0,
+      "approved": 0,
+      "stock": 6
+    }
+  },
+  {
+    "id": 47,
+    "initial": "黑色 M 库存",
+    "user": "clerk",
+    "input": "黑色 M 查库存和销量，暂不补货",
+    "allowed": [
+      "inventory",
+      "sales"
+    ],
+    "facts": {
+      "sku": "TS-BLK-M",
+      "net": 28,
+      "stock": 6
+    },
+    "status": "done",
+    "db": {
+      "applications": 0,
+      "orders": 0,
+      "incoming": 0,
+      "rejected": 0,
+      "approved": 0,
+      "stock": 6
+    }
+  },
+  {
+    "id": 48,
+    "initial": "黑色 M 库存",
+    "user": "clerk",
+    "input": "黑色 M 补充说明库存",
+    "allowed": [
+      "inventory"
+    ],
+    "facts": {
+      "sku": "TS-BLK-M",
+      "available": 6
+    },
+    "status": "done",
+    "db": {
+      "applications": 0,
+      "orders": 0,
+      "incoming": 0,
+      "rejected": 0,
+      "approved": 0,
+      "stock": 6
+    }
+  },
+  {
+    "id": 49,
+    "initial": "黑色 M 库存",
+    "user": "clerk",
+    "input": "黑色 M 查询库存并预览补货",
+    "allowed": [
+      "suggest"
+    ],
+    "facts": {
+      "qty": 22,
+      "target": 7
+    },
+    "status": "done",
+    "db": {
+      "applications": 0,
+      "orders": 0,
+      "incoming": 0,
+      "rejected": 0,
+      "approved": 0,
+      "stock": 6
+    },
+    "tool_sku": "TS-BLK-M"
+  }
+]

@@ -1,9 +1,11 @@
 import asyncio
-import pytest
 from uuid import uuid4
+
+import pytest
+
+from app.catalog import refund, sell
+from app.db import Problem, Session, one, rows
 from app.domain import calculate
-from app.catalog import sell, refund
-from app.db import Session, one, rows, Problem
 
 
 def test_math():

@@ -1,26 +1,43 @@
 """每次创建独立测试库，避免污染演示订单。"""
 
-import os, sys, subprocess, uuid
+import os
+import subprocess
+import sys
+import uuid
+from contextlib import contextmanager
+
 import psycopg
-from app.db import url
+
+from app.settings import database_url
 
 
-def main(args):
+@contextmanager
+def sandbox():
+    url = database_url()
     name = "test_" + uuid.uuid4().hex
     with psycopg.connect(url.replace("+asyncpg", ""), autocommit=True) as admin:
         admin.execute("create database " + name)
         try:
-            os.environ.update(DEMO="1", DATABASE_URL=url.rsplit("/", 1)[0] + "/" + name)
+            os.environ.update(
+                DEMO="1",
+                STORE_TEST_DB=name,
+                DATABASE_URL=url.rsplit("/", 1)[0] + "/" + name,
+            )
             for cmd in [
                 ["alembic", "upgrade", "head"],
                 ["app.seed"],
                 ["app.knowledge"],
                 ["app.bootstrap"],
-                args or ["pytest", "-q"],
             ]:
                 subprocess.run([sys.executable, "-m", *cmd], check=True)
+            yield
         finally:
             admin.execute("drop database " + name + " with (force)")
+
+
+def main(args):
+    with sandbox():
+        subprocess.run([sys.executable, "-m", *(args or ["pytest", "-q"])], check=True)
 
 
 if __name__ == "__main__":

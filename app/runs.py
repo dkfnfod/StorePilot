@@ -1,7 +1,10 @@
-import asyncio, json, logging
+import asyncio
+import json
+import logging
+
 from .agent import Loop, initial, run
-from .db import Session, one, rows, Problem, require
 from .auth import uid
+from .db import Problem, Session, one, require, rows
 from .purchase import submit
 
 

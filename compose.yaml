@@ -4,7 +4,7 @@ services:
     environment:
       POSTGRES_PASSWORD: localdemo
       POSTGRES_DB: store
-    ports: ["127.0.0.1:55432:5432"]
+    ports: ["127.0.0.1:${PG_PORT:-55432}:5432"]
     volumes: ["data:/var/lib/postgresql/data"]
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "postgres", "-d", "store"]
@@ -12,13 +12,13 @@ services:
       retries: 30
   redis:
     image: redis:7-alpine
-    ports: ["127.0.0.1:56379:6379"]
+    ports: ["127.0.0.1:${CACHE_PORT:-56379}:6379"]
     healthcheck:
       test: ["CMD","redis-cli","ping"]
       interval: 2s
   vectors:
     image: qdrant/qdrant:v1.17.0
-    ports: ["127.0.0.1:56333:6333"]
+    ports: ["127.0.0.1:${VECTOR_PORT:-56333}:6333"]
     environment:
       QDRANT__TELEMETRY_DISABLED: "true"
 volumes:

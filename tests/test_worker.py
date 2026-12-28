@@ -1,8 +1,10 @@
-from app.worker import schedule, claim, execute, tick
-from app.db import Session, one, rows
-from app.cache import redis, PREFIX
-from app.domain import clock
 from datetime import timedelta
+
+from app.cache import PREFIX, redis
+from app.db import Session, one, rows
+from app.domain import clock
+from app.worker import claim, execute, schedule, tick
+
 from .conftest import signin
 
 
@@ -37,8 +39,9 @@ async def test_cache(client):
         assert await r.keys(PREFIX + ":stock:A:*")
     assert c.post("sales", json={"CACHE": 1}).status_code == 200
     assert c.get("inventory?sku=CACHE").json()[0]["stock"] == 2
-    import app.cache as cache
     from unittest.mock import patch
+
+    import app.cache as cache
 
     original = cache.limit
     with patch.object(cache, "limit", lambda u: original(u, 0)):

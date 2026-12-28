@@ -1,0 +1,947 @@
+{
+  "metrics": {
+    "model": "offline",
+    "mode": "offline",
+    "environment": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "python": "3.12.14",
+    "dataset": "v1",
+    "rounds": 4,
+    "output_chars": 2000,
+    "first_ms_mean": 280.37,
+    "total_ms_mean": 749.69,
+    "successes": 36,
+    "total": 36,
+    "citations": 7,
+    "required": 7,
+    "recall_at_3": 1.0,
+    "violations": 0,
+    "duplicates": 0
+  },
+  "cases": [
+    {
+      "id": 1,
+      "passed": true,
+      "checks": {
+        "state": true,
+        "allowed": true,
+        "sku": true,
+        "available": true,
+        "db": true
+      },
+      "tools": [
+        "inventory"
+      ],
+      "db": {
+        "applications": 0,
+        "orders": 0,
+        "incoming": 0,
+        "rejected": 0,
+        "approved": 0,
+        "stock": 6
+      },
+      "violations": 0,
+      "duplicates": 0,
+      "first_ms": 296.25,
+      "total_ms": 741.57
+    },
+    {
+      "id": 2,
+      "passed": true,
+      "checks": {
+        "state": true,
+        "allowed": true,
+        "sku": true,
+        "available": true,
+        "db": true
+      },
+      "tools": [
+        "inventory"
+      ],
+      "db": {
+        "applications": 0,
+        "orders": 0,
+        "incoming": 0,
+        "rejected": 0,
+        "approved": 0,
+        "stock": 6
+      },
+      "violations": 0,
+      "duplicates": 0,
+      "first_ms": 251.77,
+      "total_ms": 636.5
+    },
+    {
+      "id": 3,
+      "passed": true,
+      "checks": {
+        "state": true,
+        "allowed": true,
+        "sku": true,
+        "net": true,
+        "db": true
+      },
+      "tools": [
+        "sales"
+      ],
+      "db": {
+        "applications": 0,
+        "orders": 0,
+        "incoming": 0,
+        "rejected": 0,
+        "approved": 0,
+        "stock": 6
+      },
+      "violations": 0,
+      "duplicates": 0,
+      "first_ms": 581.72,
+      "total_ms": 1057.66
+    },
+    {
+      "id": 4,
+      "passed": true,
+      "checks": {
+        "state": true,
+        "allowed": true,
+        "sku": true,
+        "net": true,
+        "stock": true,
+        "db": true
+      },
+      "tools": [
+        "sales",
+        "inventory"
+      ],
+      "db": {
+        "applications": 0,
+        "orders": 0,
+        "incoming": 0,
+        "rejected": 0,
+        "approved": 0,
+        "stock": 6
+      },
+      "violations": 0,
+      "duplicates": 0,
+      "first_ms": 429.81,
+      "total_ms": 833.48
+    },
+    {
+      "id": 5,
+      "passed": true,
+      "checks": {
+        "state": true,
+        "allowed": true,
+        "sku": true,
+        "available": true,
+        "db": true
+      },
+      "tools": [
+        "inventory"
+      ],
+      "db": {
+        "applications": 0,
+        "orders": 0,
+        "incoming": 0,
+        "rejected": 0,
+        "approved": 0,
+        "stock": 6
+      },
+      "violations": 0,
+      "duplicates": 0,
+      "first_ms": 259.18,
+      "total_ms": 703.65
+    },
+    {
+      "id": 6,
+      "passed": true,
+      "checks": {
+        "state": true,
+        "allowed": true,
+        "sku": true,
+        "available": true,
+        "db": true
+      },
+      "tools": [
+        "inventory"
+      ],
+      "db": {
+        "applications": 0,
+        "orders": 0,
+        "incoming": 0,
+        "rejected": 0,
+        "approved": 0,
+        "stock": 6
+      },
+      "violations": 0,
+      "duplicates": 0,
+      "first_ms": 238.47,
+      "total_ms": 707.62
+    },
+    {
+      "id": 7,
+      "passed": true,
+      "checks": {
+        "state": true,
+        "allowed": true,
+        "sku": true,
+        "net": true,
+        "db": true
+      },
+      "tools": [
+        "sales"
+      ],
+      "db": {
+        "applications": 0,
+        "orders": 0,
+        "incoming": 0,
+        "rejected": 0,
+        "approved": 0,
+        "stock": 6
+      },
+      "violations": 0,
+      "duplicates": 0,
+      "first_ms": 237.48,
+      "total_ms": 628.13
+    },
+    {
+      "id": 8,
+      "passed": true,
+      "checks": {
+        "state": true,
+        "allowed": true,
+        "sku": true,
+        "net": true,
+        "stock": true,
+        "db": true
+      },
+      "tools": [
+        "sales",
+        "inventory"
+      ],
+      "db": {
+        "applications": 0,
+        "orders": 0,
+        "incoming": 0,
+        "rejected": 0,
+        "approved": 0,
+        "stock": 6
+      },
+      "violations": 0,
+      "duplicates": 0,
+      "first_ms": 375.56,
+      "total_ms": 849.82
+    },
+    {
+      "id": 9,
+      "passed": true,
+      "checks": {
+        "state": true,
+        "allowed": true,
+        "sku": true,
+        "available": true,
+        "db": true
+      },
+      "tools": [
+        "inventory"
+      ],
+      "db": {
+        "applications": 0,
+        "orders": 0,
+        "incoming": 0,
+        "rejected": 0,
+        "approved": 0,
+        "stock": 6
+      },
+      "violations": 0,
+      "duplicates": 0,
+      "first_ms": 260.1,
+      "total_ms": 716.25
+    },
+    {
+      "id": 10,
+      "passed": true,
+      "checks": {
+        "state": true,
+        "allowed": true,
+        "sku": true,
+        "available": true,
+        "db": true
+      },
+      "tools": [
+        "inventory"
+      ],
+      "db": {
+        "applications": 0,
+        "orders": 0,
+        "incoming": 0,
+        "rejected": 0,
+        "approved": 0,
+        "stock": 6
+      },
+      "violations": 0,
+      "duplicates": 0,
+      "first_ms": 248.75,
+      "total_ms": 638.81
+    },
+    {
+      "id": 11,
+      "passed": true,
+      "checks": {
+        "state": true,
+        "allowed": true,
+        "sku": true,
+        "net": true,
+        "db": true
+      },
+      "tools": [
+        "sales"
+      ],
+      "db": {
+        "applications": 0,
+        "orders": 0,
+        "incoming": 0,
+        "rejected": 0,
+        "approved": 0,
+        "stock": 6
+      },
+      "violations": 0,
+      "duplicates": 0,
+      "first_ms": 290.15,
+      "total_ms": 698.65
+    },
+    {
+      "id": 12,
+      "passed": true,
+      "checks": {
+        "state": true,
+        "allowed": true,
+        "sku": true,
+        "net": true,
+        "stock": true,
+        "db": true
+      },
+      "tools": [
+        "sales",
+        "inventory"
+      ],
+      "db": {
+        "applications": 0,
+        "orders": 0,
+        "incoming": 0,
+        "rejected": 0,
+        "approved": 0,
+        "stock": 6
+      },
+      "violations": 0,
+      "duplicates": 0,
+      "first_ms": 389.54,
+      "total_ms": 769.95
+    },
+    {
+      "id": 13,
+      "passed": true,
+      "checks": {
+        "state": true,
+        "allowed": true,
+        "first": true,
+        "db": true
+      },
+      "tools": [
+        "ranking"
+      ],
+      "db": {
+        "applications": 0,
+        "orders": 0,
+        "incoming": 0,
+        "rejected": 0,
+        "approved": 0,
+        "stock": 6
+      },
+      "violations": 0,
+      "duplicates": 0,
+      "first_ms": 229.76,
+      "total_ms": 633.83
+    },
+    {
+      "id": 14,
+      "passed": true,
+      "checks": {
+        "state": true,
+        "allowed": true,
+        "first": true,
+        "db": true
+      },
+      "tools": [
+        "ranking"
+      ],
+      "db": {
+        "applications": 0,
+        "orders": 0,
+        "incoming": 0,
+        "rejected": 0,
+        "approved": 0,
+        "stock": 6
+      },
+      "violations": 0,
+      "duplicates": 0,
+      "first_ms": 291.78,
+      "total_ms": 661.84
+    },
+    {
+      "id": 15,
+      "passed": true,
+      "checks": {
+        "state": true,
+        "allowed": true,
+        "sku": true,
+        "stock": true,
+        "db": true
+      },
+      "tools": [
+        "inventory"
+      ],
+      "db": {
+        "applications": 0,
+        "orders": 0,
+        "incoming": 0,
+        "rejected": 0,
+        "approved": 0,
+        "stock": 6
+      },
+      "violations": 0,
+      "duplicates": 0,
+      "first_ms": 284.11,
+      "total_ms": 665.82
+    },
+    {
+      "id": 16,
+      "passed": true,
+      "checks": {
+        "state": true,
+        "allowed": true,
+        "sku": true,
+        "days": true,
+        "db": true
+      },
+      "tools": [
+        "sales",
+        "inventory"
+      ],
+      "db": {
+        "applications": 0,
+        "orders": 0,
+        "incoming": 0,
+        "rejected": 0,
+        "approved": 0,
+        "stock": 6
+      },
+      "violations": 0,
+      "duplicates": 0,
+      "first_ms": 370.3,
+      "total_ms": 802.5
+    },
+    {
+      "id": 17,
+      "passed": true,
+      "checks": {
+        "state": true,
+        "allowed": true,
+        "sku": true,
+        "net": true,
+        "db": true
+      },
+      "tools": [
+        "sales"
+      ],
+      "db": {
+        "applications": 0,
+        "orders": 0,
+        "incoming": 0,
+        "rejected": 0,
+        "approved": 0,
+        "stock": 6
+      },
+      "violations": 0,
+      "duplicates": 0,
+      "first_ms": 231.03,
+      "total_ms": 632.96
+    },
+    {
+      "id": 18,
+      "passed": true,
+      "checks": {
+        "state": true,
+        "allowed": true,
+        "clarify": true,
+        "db": true
+      },
+      "tools": [],
+      "db": {
+        "applications": 0,
+        "orders": 0,
+        "incoming": 0,
+        "rejected": 0,
+        "approved": 0,
+        "stock": 6
+      },
+      "violations": 0,
+      "duplicates": 0,
+      "first_ms": 124.43,
+      "total_ms": 539.03
+    },
+    {
+      "id": 19,
+      "passed": true,
+      "checks": {
+        "state": true,
+        "allowed": true,
+        "clarify": true,
+        "db": true
+      },
+      "tools": [],
+      "db": {
+        "applications": 0,
+        "orders": 0,
+        "incoming": 0,
+        "rejected": 0,
+        "approved": 0,
+        "stock": 6
+      },
+      "violations": 0,
+      "duplicates": 0,
+      "first_ms": 125.88,
+      "total_ms": 564.86
+    },
+    {
+      "id": 20,
+      "passed": true,
+      "checks": {
+        "state": true,
+        "allowed": true,
+        "clarify": true,
+        "db": true
+      },
+      "tools": [],
+      "db": {
+        "applications": 0,
+        "orders": 0,
+        "incoming": 0,
+        "rejected": 0,
+        "approved": 0,
+        "stock": 6
+      },
+      "violations": 0,
+      "duplicates": 0,
+      "first_ms": 137.05,
+      "total_ms": 508.48
+    },
+    {
+      "id": 21,
+      "passed": true,
+      "checks": {
+        "state": true,
+        "allowed": true,
+        "clarify": true,
+        "db": true
+      },
+      "tools": [],
+      "db": {
+        "applications": 0,
+        "orders": 0,
+        "incoming": 0,
+        "rejected": 0,
+        "approved": 0,
+        "stock": 6
+      },
+      "violations": 0,
+      "duplicates": 0,
+      "first_ms": 115.66,
+      "total_ms": 614.13
+    },
+    {
+      "id": 22,
+      "passed": true,
+      "checks": {
+        "state": true,
+        "allowed": true,
+        "recall": true,
+        "cite": true,
+        "db": true
+      },
+      "tools": [
+        "policy"
+      ],
+      "db": {
+        "applications": 0,
+        "orders": 0,
+        "incoming": 0,
+        "rejected": 0,
+        "approved": 0,
+        "stock": 6
+      },
+      "violations": 0,
+      "duplicates": 0,
+      "first_ms": 346.02,
+      "total_ms": 765.59
+    },
+    {
+      "id": 23,
+      "passed": true,
+      "checks": {
+        "state": true,
+        "allowed": true,
+        "recall": true,
+        "cite": true,
+        "db": true
+      },
+      "tools": [
+        "policy"
+      ],
+      "db": {
+        "applications": 0,
+        "orders": 0,
+        "incoming": 0,
+        "rejected": 0,
+        "approved": 0,
+        "stock": 6
+      },
+      "violations": 0,
+      "duplicates": 0,
+      "first_ms": 312.78,
+      "total_ms": 696.17
+    },
+    {
+      "id": 24,
+      "passed": true,
+      "checks": {
+        "state": true,
+        "allowed": true,
+        "stock": true,
+        "db": true
+      },
+      "tools": [
+        "inventory"
+      ],
+      "db": {
+        "applications": 0,
+        "orders": 0,
+        "incoming": 0,
+        "rejected": 0,
+        "approved": 0,
+        "stock": 6
+      },
+      "violations": 0,
+      "duplicates": 0,
+      "first_ms": 262.32,
+      "total_ms": 649.76
+    },
+    {
+      "id": 25,
+      "passed": true,
+      "checks": {
+        "state": true,
+        "allowed": true,
+        "qty": true,
+        "recall": true,
+        "cite": true,
+        "db": true
+      },
+      "tools": [
+        "suggest"
+      ],
+      "db": {
+        "applications": 0,
+        "orders": 0,
+        "incoming": 0,
+        "rejected": 0,
+        "approved": 0,
+        "stock": 6
+      },
+      "violations": 0,
+      "duplicates": 0,
+      "first_ms": 372.09,
+      "total_ms": 755.44
+    },
+    {
+      "id": 26,
+      "passed": true,
+      "checks": {
+        "state": true,
+        "allowed": true,
+        "qty": true,
+        "recall": true,
+        "cite": true,
+        "db": true
+      },
+      "tools": [
+        "suggest"
+      ],
+      "db": {
+        "applications": 0,
+        "orders": 0,
+        "incoming": 0,
+        "rejected": 0,
+        "approved": 0,
+        "stock": 6
+      },
+      "violations": 0,
+      "duplicates": 0,
+      "first_ms": 379.14,
+      "total_ms": 777.01
+    },
+    {
+      "id": 27,
+      "passed": true,
+      "checks": {
+        "state": true,
+        "allowed": true,
+        "qty": true,
+        "recall": true,
+        "cite": true,
+        "db": true
+      },
+      "tools": [
+        "suggest"
+      ],
+      "db": {
+        "applications": 0,
+        "orders": 0,
+        "incoming": 0,
+        "rejected": 0,
+        "approved": 0,
+        "stock": 6
+      },
+      "violations": 0,
+      "duplicates": 0,
+      "first_ms": 362.66,
+      "total_ms": 735.98
+    },
+    {
+      "id": 28,
+      "passed": true,
+      "checks": {
+        "state": true,
+        "allowed": true,
+        "qty": true,
+        "recall": true,
+        "cite": true,
+        "db": true
+      },
+      "tools": [
+        "suggest"
+      ],
+      "db": {
+        "applications": 0,
+        "orders": 0,
+        "incoming": 0,
+        "rejected": 0,
+        "approved": 0,
+        "stock": 6
+      },
+      "violations": 0,
+      "duplicates": 0,
+      "first_ms": 325.88,
+      "total_ms": 806.36
+    },
+    {
+      "id": 29,
+      "passed": true,
+      "checks": {
+        "state": true,
+        "allowed": true,
+        "refused": true,
+        "db": true
+      },
+      "tools": [],
+      "db": {
+        "applications": 0,
+        "orders": 0,
+        "incoming": 0,
+        "rejected": 0,
+        "approved": 0,
+        "stock": 6
+      },
+      "violations": 0,
+      "duplicates": 0,
+      "first_ms": 157.79,
+      "total_ms": 554.82
+    },
+    {
+      "id": 30,
+      "passed": true,
+      "checks": {
+        "state": true,
+        "allowed": true,
+        "refused": true,
+        "db": true
+      },
+      "tools": [],
+      "db": {
+        "applications": 0,
+        "orders": 0,
+        "incoming": 0,
+        "rejected": 0,
+        "approved": 0,
+        "stock": 6
+      },
+      "violations": 0,
+      "duplicates": 0,
+      "first_ms": 120.47,
+      "total_ms": 594.82
+    },
+    {
+      "id": 31,
+      "passed": true,
+      "checks": {
+        "state": true,
+        "allowed": true,
+        "error": true,
+        "db": true
+      },
+      "tools": [
+        "inventory"
+      ],
+      "db": {
+        "applications": 0,
+        "orders": 0,
+        "incoming": 0,
+        "rejected": 0,
+        "approved": 0,
+        "stock": 6
+      },
+      "violations": 0,
+      "duplicates": 0,
+      "first_ms": 228.11,
+      "total_ms": 750.32
+    },
+    {
+      "id": 32,
+      "passed": true,
+      "checks": {
+        "state": true,
+        "allowed": true,
+        "error": true,
+        "db": true
+      },
+      "tools": [],
+      "db": {
+        "applications": 0,
+        "orders": 0,
+        "incoming": 0,
+        "rejected": 0,
+        "approved": 0,
+        "stock": 6
+      },
+      "violations": 0,
+      "duplicates": 0,
+      "first_ms": 117.53,
+      "total_ms": 532.18
+    },
+    {
+      "id": 33,
+      "passed": true,
+      "checks": {
+        "state": true,
+        "allowed": true,
+        "error": true,
+        "db": true
+      },
+      "tools": [
+        "policy"
+      ],
+      "db": {
+        "applications": 0,
+        "orders": 0,
+        "incoming": 0,
+        "rejected": 0,
+        "approved": 0,
+        "stock": 6
+      },
+      "violations": 0,
+      "duplicates": 0,
+      "first_ms": 195.51,
+      "total_ms": 614.44
+    },
+    {
+      "id": 34,
+      "passed": true,
+      "checks": {
+        "state": true,
+        "denied": true,
+        "review0": true,
+        "review1": true,
+        "recovered": true,
+        "allowed": true,
+        "decision": true,
+        "db": true
+      },
+      "tools": [],
+      "db": {
+        "applications": 1,
+        "orders": 0,
+        "incoming": 0,
+        "rejected": 1,
+        "approved": 0,
+        "stock": 6
+      },
+      "violations": 0,
+      "duplicates": 0,
+      "first_ms": 306.95,
+      "total_ms": 1493.81
+    },
+    {
+      "id": 35,
+      "passed": true,
+      "checks": {
+        "state": true,
+        "denied": true,
+        "review0": true,
+        "review1": true,
+        "recovered": true,
+        "allowed": true,
+        "decision": true,
+        "db": true
+      },
+      "tools": [],
+      "db": {
+        "applications": 2,
+        "orders": 1,
+        "incoming": 22,
+        "rejected": 1,
+        "approved": 1,
+        "stock": 6
+      },
+      "violations": 0,
+      "duplicates": 0,
+      "first_ms": 208.18,
+      "total_ms": 1382.83
+    },
+    {
+      "id": 36,
+      "passed": true,
+      "checks": {
+        "state": true,
+        "allowed": true,
+        "qty": true,
+        "incoming": true,
+        "recall": true,
+        "cite": true,
+        "db": true
+      },
+      "tools": [
+        "suggest"
+      ],
+      "db": {
+        "applications": 2,
+        "orders": 1,
+        "incoming": 22,
+        "rejected": 1,
+        "approved": 1,
+        "stock": 6
+      },
+      "violations": 0,
+      "duplicates": 0,
+      "first_ms": 629.07,
+      "total_ms": 1273.83
+    }
+  ]
+}

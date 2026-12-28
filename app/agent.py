@@ -1,16 +1,23 @@
 """单智能体：工具只捕获已验证的身份，不接受模型指定门店。"""
 
-import asyncio, json, os, time, re
-from langgraph.types import interrupt
+import asyncio
+import json
+import os
+import re
+import time
 from typing import TypedDict
+
+import httpx
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_core.tools import tool
-from langchain_core.messages import HumanMessage, AIMessage, ToolMessage, SystemMessage
-from langgraph.graph import START, END, StateGraph
-from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from langchain_openai import ChatOpenAI
-from .db import Session, url, require
-from .catalog import facts
+from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+from langgraph.graph import END, START, StateGraph
+from langgraph.types import interrupt
+
 from .auth import uid
+from .catalog import facts
+from .db import Session, require, url
 
 MODE = os.getenv("MODEL_MODE", "offline")
 DSN = url.replace("+asyncpg", "")
@@ -120,8 +127,9 @@ def tools_for(store, user="clerk"):
 
 def render(d):
     if "preview" in d:
-        return f"{d['sku']} 建议补货 {d['qty']} 件（仅预览） · " + render(
-            {"citation": d["citation"]}
+        return (
+            f"{d['sku']} 建议补货 {d['qty']} 件（仅预览），在途 {d['incoming']} 件，可用 {d['available']} 件，净售 {d['net']} 件 · "
+            + render({"citation": d["citation"]})
         )
     if "citation" in d:
         ref = d["citation"]
@@ -176,7 +184,7 @@ class Loop:
             model = ChatOpenAI(
                 model=os.environ["CHAT_MODEL"],
                 base_url=os.getenv("OPENAI_BASE_URL"),
-                max_tokens=500,
+                max_completion_tokens=500,
                 max_retries=1,
             )
             prompt = SystemMessage(
@@ -186,7 +194,7 @@ class Loop:
                 [prompt, *messages]
             )
             reply = AIMessage(
-                content="" if raw.tool_calls else str(raw.content)[:500],
+                content="" if raw.tool_calls else raw.text[:500],
                 tool_calls=raw.tool_calls,
             )
         if reply.tool_calls:
@@ -223,6 +231,17 @@ class Loop:
                 "repeat",
                 "工具重复",
             )
+            # 记录参数前先拒绝多余字段，避免模型把任意内容写进时间线。
+            expected = set(self.tools[name].args)
+            require(
+                set(args) == expected
+                and (
+                    not args or re.fullmatch(r"[A-Za-z0-9_-]{1,40}", str(args["sku"]))
+                ),
+                422,
+                "args",
+                "工具参数无效",
+            )
             item = dict(name=name, args=args, id=cid)
             await self.emit("tool_start", item.copy())
             start = time.monotonic()
@@ -230,8 +249,8 @@ class Loop:
                 try:
                     data = await self.tools[name].ainvoke(args)
                     break
-                except (TimeoutError, ConnectionError):
-                    if attempt == 2:
+                except (TimeoutError, ConnectionError, httpx.TransportError):
+                    if attempt == 2 or name == "suggest":
                         raise
                     await asyncio.sleep(0.05 * 2**attempt)
             item.update(data=data, ms=round(1000 * (time.monotonic() - start)))

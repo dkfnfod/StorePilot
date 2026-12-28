@@ -1,5 +1,5 @@
-from .db import one, rows, require
-from .domain import calculate, window, clock
+from .db import one, require, rows
+from .domain import calculate, clock, window
 
 
 async def sell(db, store, lines):

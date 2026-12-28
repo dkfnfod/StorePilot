@@ -1,9 +1,13 @@
+import hashlib
+import json
+import secrets
 from dataclasses import dataclass
-import hashlib, secrets, json
 from uuid import uuid4
-from fastapi import Request, Header, Depends
+
+from fastapi import Depends, Header, Request
 from fastapi.encoders import jsonable_encoder
-from .db import Session, rows, one, require
+
+from .db import Session, one, require, rows
 from .seed import passwords
 
 

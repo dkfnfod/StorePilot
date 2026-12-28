@@ -1,11 +1,14 @@
 import asyncio
+
 import pytest
+
 from app.auth import Actor, uid
-from app.purchase import preview, submit, decide
-from app.db import Session, Problem, rows, one
+from app.db import Problem, Session, rows
+from app.purchase import decide, preview, submit
 from app.worker import tick
-from .test_stream import ask, events
+
 from .conftest import signin
+from .test_stream import ask, events
 
 
 def test_demo(client):

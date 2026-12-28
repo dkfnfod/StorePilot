@@ -1,7 +1,9 @@
 import asyncio
+
 from pwdlib import PasswordHash
-from .db import rows, Session
+
 from .catalog import create
+from .db import Session, rows
 from .domain import window
 
 passwords = PasswordHash.recommended()

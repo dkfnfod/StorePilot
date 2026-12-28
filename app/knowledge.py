@@ -1,10 +1,15 @@
 """原文由 PostgreSQL 保管，向量库只保存段落定位信息。"""
 
-import hashlib, os, re, uuid
+import hashlib
+import os
+import re
+import uuid
+
 import httpx
 from langchain_openai import OpenAIEmbeddings
-from .db import rows, one, require, Session, Problem
+
 from .auth import uid
+from .db import Problem, Session, one, require, rows
 
 MODE = os.getenv("MODEL_MODE", "offline")
 BASE = os.getenv("QDRANT_URL", "http://localhost:56333") + "/collections/pilot_" + MODE

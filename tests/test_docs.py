@@ -1,7 +1,8 @@
 import pytest
-from app.knowledge import add, rule, activate, search
+
 from app.auth import uid
-from app.db import Session, Problem
+from app.db import Problem, Session
+from app.knowledge import activate, add, rule, search
 
 
 async def test_versions():

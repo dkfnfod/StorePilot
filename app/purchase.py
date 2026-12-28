@@ -1,10 +1,11 @@
 """只生成内部单。预览不可变，提交和审批都重读并比较业务事实。"""
 
 import json
-from .db import require, rows, one
-from .domain import calculate
+
 from .auth import uid
 from .catalog import facts
+from .db import one, require, rows
+from .domain import calculate
 from .knowledge import guard, rule
 
 

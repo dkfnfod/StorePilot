@@ -1,7 +1,8 @@
 """连接本地真实 HTTP 服务，收到首事件就主动断线。"""
 
-import httpx
 import json
+
+import httpx
 
 with httpx.Client(base_url="http://127.0.0.1:9011/api/v1/", timeout=40) as c:
     token = c.post("auth", json={"login": "clerk", "password": "pilot-demo"}).json()[

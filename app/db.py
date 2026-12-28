@@ -1,11 +1,11 @@
-import os
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
-url = os.getenv(
-    "DATABASE_URL", "postgresql+asyncpg://postgres:localdemo@localhost:55432/store"
-)
+from .settings import database_url
+
+url = database_url()
+
 engine = create_async_engine(url, poolclass=NullPool)
 Session = async_sessionmaker(engine)
 

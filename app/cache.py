@@ -1,7 +1,11 @@
-import os, json, time
+import json
+import os
+import time
+
 from redis.asyncio import Redis
-from .db import one, require, url
+
 from .catalog import facts
+from .db import one, require, url
 from .domain import clock
 
 PREFIX = "pilot:" + url.rsplit("/", 1)[1]
@@ -15,7 +19,7 @@ def redis():
     )
 
 
-async def limit(user, maximum=180):
+async def limit(user, maximum=240):
     key = f"{PREFIX}:rate:{user}:{int(time.time() // 60)}"
     async with redis() as r:
         async with r.pipeline() as pipe:

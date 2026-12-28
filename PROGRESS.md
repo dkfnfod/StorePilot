@@ -1,3 +1,7 @@
+# StorePilot 阶段记录
+
+续接先执行 git status -sb 与 git log --oneline --decorate -9，核对当前工作树及标签。S01–S09 是本地 work 分支上的阶段版本。以下复验命令在最终版本根目录运行，先用 uv run --frozen python launch.py --init 准备基础服务。
+
 S01 · 首个查询 · 通过，examples/first.py 实测 200 和 422，内存只读 · 复验 `uv run pytest tests/test_first.py`
 
 S02 · 库存与事务 · app/catalog.py，3 项通过，重启后仍有两轮销售记录 · 复验 `uv run pytest tests/test_stock.py`
@@ -14,3 +18,6 @@ S07 · 审批与检查点 · app/purchase.py、worker.py，空库 12 通过，�
 
 S08 · 缓存与任务租约 · app/cache.py、worker.py，15 通过，专项复验 3 通过 · 复验 `uv run python verify.py pytest tests/test_worker.py`
 
+S09 · 交付 · evaluation/、labs/、docs/、launch.py、.github/workflows/check.yml · 本地 19 项测试、36 项离线评测、浏览器和静态检查通过。详见 [实测报告](docs/evidence/README.md)。下一步复验 `uv run --frozen python verify.py`。
+
+仅真实模型评测待另行授权与配置。远端 CI、Windows 实机未运行。未推送、未部署。学习从 [这里](docs/START-HERE.md) 开始。

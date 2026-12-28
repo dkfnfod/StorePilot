@@ -47,6 +47,12 @@ async function listen(id,version){
  }catch(e){if(attempt===3)throw e}
  }
 }
+async function busy(action){
+ const controls=[...document.querySelectorAll('button,input')]
+ if(controls.some(c=>c.disabled))return
+ controls.forEach(c=>c.disabled=true)
+ try{await action()}catch(e){warn(e)}finally{controls.forEach(c=>c.disabled=false)}
+}
 async function ask(text){
  if(!cid)throw Error('请先选择演示身份')
  const version=epoch
@@ -57,9 +63,9 @@ async function ask(text){
  await listen(run.run_id,version)
  if(version===epoch)await refresh()
 }
-$('users').onclick=e=>{if(e.target.dataset.user)login(e.target.dataset.user).catch(warn)}
-$('tips').onclick=e=>{if(e.target.tagName=='BUTTON')ask(e.target.textContent).catch(warn)}
-document.querySelector('form').onsubmit=e=>{e.preventDefault();ask($('q').value).catch(warn);$('q').value=''}
+$('users').onclick=e=>{if(e.target.dataset.user)busy(()=>login(e.target.dataset.user))}
+$('tips').onclick=e=>{if(e.target.tagName=='BUTTON')busy(()=>ask(e.target.textContent))}
+document.querySelector('form').onsubmit=e=>{e.preventDefault();busy(()=>ask($('q').value));$('q').value=''}
 async function refresh(){
  const v=epoch
  const apps=await api('replenishments'),orders=await api('purchase-orders')
@@ -71,6 +77,9 @@ async function refresh(){
  const s=a.snapshot
  add(root,s.sku+' × '+s.qty+' · '+a.status+' · '+a.owner)
  add(root,s.citation.text+' v'+s.citation.version)
+ if(a.status==='pending'&&a.run&&a.owner==='clerk'&&role==='clerk'){
+ add(root,'取消申请','button').onclick=()=>busy(async()=>{await api('runs/'+a.run+'/cancel',{});await refresh()})
+ }
  if(role==='manager'&&a.status==='pending'){
  for(const approve of [true,false]){
  const key=crypto.randomUUID()

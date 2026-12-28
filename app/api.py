@@ -1,12 +1,21 @@
+from datetime import date
 from typing import Annotated
-from fastapi import FastAPI, Depends, Request, Query, APIRouter
-from fastapi.responses import JSONResponse
+
+import httpx
+from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, Header, Query, Request
 from fastapi.exceptions import RequestValidationError
-from sqlalchemy.exc import IntegrityError
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, PositiveInt
-from . import catalog
-from .auth import Actor, actor, identity, session, uid, login, write
-from .db import rows, Problem
+from redis.exceptions import RedisError
+from sqlalchemy.exc import IntegrityError, OperationalError
+from starlette.exceptions import HTTPException
+
+from . import agent, catalog, knowledge, purchase, runs
+from .auth import Actor, actor, identity, login, session, uid, write
+from .db import Problem, one, require, rows
+from .domain import clock
+from .worker import schedule
 
 app = FastAPI(title="StorePilot")
 api = APIRouter(prefix="/api/v1")
@@ -38,6 +47,25 @@ async def invalid(request, exc):
 @app.exception_handler(IntegrityError)
 async def conflict(request, exc):
     return await error(request, Problem(409, "conflict", "数据冲突"))
+
+
+@app.exception_handler(HTTPException)
+async def http_error(request, exc):
+    return await error(
+        request,
+        Problem(
+            exc.status_code,
+            "missing" if exc.status_code == 404 else "http",
+            "资源不存在" if exc.status_code == 404 else "请求方法或路径不正确",
+        ),
+    )
+
+
+@app.exception_handler(httpx.HTTPError)
+@app.exception_handler(RedisError)
+@app.exception_handler(OperationalError)
+async def unavailable(request, exc):
+    return await error(request, Problem(503, "unavailable", "依赖服务暂时不可用"))
 
 
 class Credentials(BaseModel):
@@ -137,13 +165,6 @@ async def history(a: User, cid: str):
     return c
 
 
-from fastapi import BackgroundTasks, Header
-from fastapi.responses import StreamingResponse, FileResponse
-from fastapi.staticfiles import StaticFiles
-from . import runs, agent
-from .db import require
-
-
 class Question(BaseModel):
     text: str = Field(min_length=1, max_length=800)
 
@@ -195,7 +216,6 @@ async def home():
 
 
 app.mount("/web", StaticFiles(directory="web"))
-from . import knowledge
 
 
 class Document(BaseModel):
@@ -228,9 +248,6 @@ async def toggle(a: User, i: str, data: Switch, r: Request):
 @api.get("/search")
 async def search(a: User, q: str = Query(min_length=1, max_length=200)):
     return await knowledge.search(a.db, a.store, q)
-
-
-from . import purchase
 
 
 class Item(BaseModel):
@@ -274,12 +291,6 @@ async def decide(a: User, i: str, data: Decision, r: Request):
 @api.get("/purchase-orders")
 async def orders(a: User):
     return await rows(a.db, "select * from orders where store=:s", s=a.store)
-
-
-from datetime import date
-from .worker import schedule
-from .db import one
-from .domain import clock
 
 
 class Report(BaseModel):

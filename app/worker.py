@@ -1,8 +1,14 @@
 import asyncio
-from langgraph.types import Command
+import logging
+from datetime import date, datetime, time, timedelta
+
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
-from .agent import Loop, DSN
-from .db import Session, one, rows, require
+from langgraph.types import Command
+
+from .agent import DSN, Loop
+from .auth import uid
+from .db import Session, one, require, rows
+from .domain import TZ, clock
 from .runs import finish, lock
 
 
@@ -30,12 +36,6 @@ async def recover(db, rid):
         if order
         else "已拒绝",
     )
-
-
-from datetime import date, datetime, timedelta, time
-import logging
-from .domain import TZ, clock
-from .auth import uid
 
 
 async def schedule(db, s, day):
@@ -124,6 +124,10 @@ async def daily():
     async with Session.begin() as db:
         for row in await rows(db, "select distinct store from members"):
             await schedule(db, row["store"], clock().date() - timedelta(days=1))
+
+
+async def sweep():
+    async with Session.begin() as db:
         # 进程退出时遗留的运行不能一直占用会话。
         stale = await rows(
             db,
@@ -136,10 +140,15 @@ async def daily():
 
 async def main():
     last = None
+    next_sweep = 0.0
     while True:
         if last != clock().date():
             await daily()
             last = clock().date()
+        now = asyncio.get_running_loop().time()
+        if now >= next_sweep:
+            await sweep()
+            next_sweep = now + 60
         if not await tick():
             await asyncio.sleep(1)
 

@@ -1,0 +1,1 @@
+{"status":"NOT_RUN","reason":"未经授权调用外部模型服务","command":"uv run --frozen python verify.py evaluation.run","mode":"real"}

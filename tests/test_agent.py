@@ -1,5 +1,6 @@
 import pytest
-from app.agent import Loop, run, initial, setup
+
+from app.agent import Loop, initial, run, setup
 from app.auth import uid
 from examples.native import native
 

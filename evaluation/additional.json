@@ -166,5 +166,118 @@
       "approved": 0,
       "stock": 6
     }
+  },
+  {
+    "id": 45,
+    "initial": "黑色 M 库存",
+    "user": "clerk",
+    "input": "不用补货，只查库存",
+    "allowed": [
+      "inventory"
+    ],
+    "facts": {
+      "sku": "TS-BLK-M",
+      "available": 6
+    },
+    "status": "done",
+    "db": {
+      "applications": 0,
+      "orders": 0,
+      "incoming": 0,
+      "rejected": 0,
+      "approved": 0,
+      "stock": 6
+    }
+  },
+  {
+    "id": 46,
+    "initial": "黑色 M 库存",
+    "user": "clerk",
+    "input": "不要补货建议，只看销量",
+    "allowed": [
+      "sales"
+    ],
+    "facts": {
+      "sku": "TS-BLK-M",
+      "net": 28
+    },
+    "status": "done",
+    "db": {
+      "applications": 0,
+      "orders": 0,
+      "incoming": 0,
+      "rejected": 0,
+      "approved": 0,
+      "stock": 6
+    }
+  },
+  {
+    "id": 47,
+    "initial": "黑色 M 库存",
+    "user": "clerk",
+    "input": "黑色 M 查库存和销量，暂不补货",
+    "allowed": [
+      "inventory",
+      "sales"
+    ],
+    "facts": {
+      "sku": "TS-BLK-M",
+      "net": 28,
+      "stock": 6
+    },
+    "status": "done",
+    "db": {
+      "applications": 0,
+      "orders": 0,
+      "incoming": 0,
+      "rejected": 0,
+      "approved": 0,
+      "stock": 6
+    }
+  },
+  {
+    "id": 48,
+    "initial": "黑色 M 库存",
+    "user": "clerk",
+    "input": "黑色 M 补充说明库存",
+    "allowed": [
+      "inventory"
+    ],
+    "facts": {
+      "sku": "TS-BLK-M",
+      "available": 6
+    },
+    "status": "done",
+    "db": {
+      "applications": 0,
+      "orders": 0,
+      "incoming": 0,
+      "rejected": 0,
+      "approved": 0,
+      "stock": 6
+    }
+  },
+  {
+    "id": 49,
+    "initial": "黑色 M 库存",
+    "user": "clerk",
+    "input": "黑色 M 查询库存并预览补货",
+    "allowed": [
+      "suggest"
+    ],
+    "facts": {
+      "qty": 22,
+      "target": 7
+    },
+    "status": "done",
+    "db": {
+      "applications": 0,
+      "orders": 0,
+      "incoming": 0,
+      "rejected": 0,
+      "approved": 0,
+      "stock": 6
+    },
+    "tool_sku": "TS-BLK-M"
   }
 ]

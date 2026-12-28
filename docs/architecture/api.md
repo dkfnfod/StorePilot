@@ -44,3 +44,13 @@ message → write → enqueue（锁会话、写 preview_id）→ process
 GET runs/{rid} 可读 outcome、preview_id、metrics。status 标记运行进度，outcome 表达服务端结果，如 facts、preview、clarify、refused、submitted、approved、rejected。后者与订单不一致时恢复失败并记录任务错误。确认失败时 resume 返回 409 和 confirm，重新预览再发新确认；处理中或等待时新消息返回 409 和 syncing。等待事件结束当前 SSE 连接，切回店员后 watch 轮询至服务端终态。
 
 在 tool_start 查看工具名、受限参数与调用 ID；tool_end 含 attempts 和 ms；tool_error 含错误类别。retrieval.hits 保留真正送入规则校验的候选，citation 是选中的可核验条款。model 事件区分 plan 与 answer。elapsed_ms 从领取到最近一次 finish，已恢复的运行包括人工等待。token 只加总已报告的聊天用量，有缺失则返回 null。
+
+### 多份预览的确认协议（v10）
+
+从 `GET conversations/{cid}` 的 `choices` 读取本轮候选。每项包含 preview_id、sku、qty、商品 rev、制度 rule_id、version 和 rule_rev。网页在“审批与采购”区显示对应按钮。向 `POST conversations/{cid}/messages` 发送下列结构，示例 ID 需换成选中项的完整值。
+
+```json
+{"text":"确认提交","preview_id":"0123456789abcdef0123456789abcdef"}
+```
+
+单份允许省略 ID。多份未选或 ID 不在本轮返回 409 choice，原候选仍可选。确认入队后整组失效，其他新问题也会清空候选。等待审批时再确认返回 409 syncing。执行阶段发现过期或版本漂移，运行以 failed 结束并发出 stale 错误，需重新预览。不得自动换成其他有效候选。

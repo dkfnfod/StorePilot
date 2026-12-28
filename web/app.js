@@ -87,12 +87,12 @@ async function busy(action){
  working=true;controls()
  try{await action()}catch(e){warn(e)}finally{working=false;controls()}
 }
-async function ask(text){
+async function ask(text,preview_id){
  if(blocked)return
  if(!cid)throw Error('请先选择演示身份')
  const version=epoch
  $('error').replaceChildren()
- const run=await api('conversations/'+cid+'/messages',{text})
+ const run=await api('conversations/'+cid+'/messages',{text,preview_id})
  if(version!==epoch)return
  add($('chat'),text)
  await listen(run.run_id,version)
@@ -103,11 +103,17 @@ $('tips').onclick=e=>{if(e.target.tagName=='BUTTON')busy(()=>ask(e.target.textCo
 document.querySelector('form').onsubmit=e=>{e.preventDefault();busy(()=>ask($('q').value));$('q').value=''}
 async function refresh(){
  const v=epoch
+ const {choices}=await api('conversations/'+cid)
  const apps=await api('replenishments'),orders=await api('purchase-orders')
  if(v!==epoch)return
  const root=$('orders');root.replaceChildren()
  add(root,'03　审批与采购','small')
  add(root,'刷新','button').onclick=()=>refresh().catch(warn)
+ for(const x of choices){
+ const label=x.sku+' × '+x.qty+' · 商品 r'+x.rev+' · 制度 v'+x.version+' r'+x.rule_rev
+ add(root,'预览 '+x.preview_id)
+ add(root,'确认提交 '+label,'button').onclick=()=>busy(()=>ask('确认提交',x.preview_id))
+ }
  for(const a of apps){
  const s=a.snapshot
  add(root,s.sku+' × '+s.qty+' · '+a.status+' · '+a.owner)

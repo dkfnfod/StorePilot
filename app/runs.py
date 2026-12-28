@@ -51,10 +51,23 @@ async def event(db, rid, kind, data):
     )
 
 
-async def enqueue(a, cid, q, request_id, bg):
+def binding(i, snap):
+    ref = snap["citation"]
+    return dict(
+        preview_id=i,
+        sku=snap["sku"],
+        qty=snap["qty"],
+        rev=snap["rev"],
+        rule_id=ref["id"],
+        version=ref["version"],
+        rule_rev=ref["rev"],
+    )
+
+
+async def enqueue(a, cid, q, request_id, bg, preview_id=None):
     await a.conversation(cid)
     c = await one(
-        a.db, "select preview from conversations where id=:i for update", i=cid
+        a.db, "select choices from conversations where id=:i for update", i=cid
     )
     active = await one(
         a.db,
@@ -62,9 +75,30 @@ async def enqueue(a, cid, q, request_id, bg):
         c=cid,
     )
     require(not active, 409, "syncing", "会话处理中或等待审批同步")
-    bound = c["preview"] if confirmation(q) else None
-    # 确认只能指向紧邻的成功预览，任何新输入均消费该指针。
-    await rows(a.db, "update conversations set preview=null where id=:i", i=cid)
+    choices = c["choices"]
+    bound = None
+    require(not preview_id or confirmation(q), 409, "confirm", "请明确确认提交")
+    if confirmation(q) and (choices or preview_id):
+        if preview_id is None and len(choices) == 1:
+            preview_id = choices[0]["preview_id"]
+        selected = next((x for x in choices if x["preview_id"] == preview_id), None)
+        require(selected, 409, "choice", "请选择本轮的一份补货预览再确认")
+        snap = await one(
+            a.db,
+            "select snapshot from previews where id=:i and store=:s and owner=:u",
+            i=preview_id,
+            s=a.store,
+            u=a.user,
+        )
+        require(
+            snap and binding(preview_id, snap["snapshot"]) == selected,
+            409,
+            "stale",
+            "预览已变更，请重新预览",
+        )
+        bound = preview_id
+    # 校验失败不消费候选。接受新消息后，旧选项全部失效。
+    await rows(a.db, "update conversations set choices='[]' where id=:i", i=cid)
     rid = uid()
     await rows(
         a.db,
@@ -147,21 +181,20 @@ async def process(rid):
         async with Session.begin() as db:
             if (await lock(db, rid))["status"] != "running":
                 return
-            preview = next(
-                (
-                    t["data"]["preview"]
-                    for t in reversed(result["results"])
-                    if "preview" in t["data"]
-                ),
-                None,
-            )
+            choices = [
+                binding(d["preview"], d)
+                for t in result["results"]
+                if "preview" in (d := t["data"])
+            ]
+            if len(choices) > 1:
+                result["sku"] = None
             if result["pending"]:
                 await submit(db, c["store"], c["owner"], result["pending"], rid)
                 await event(db, rid, "application", {"id": result["pending"]})
             await rows(
                 db,
-                "update conversations set sku=:k,preview=:p where id=:c",
-                p=preview,
+                "update conversations set sku=:k,choices=cast(:p as jsonb) where id=:c",
+                p=json.dumps(choices),
                 k=result["sku"],
                 c=c["id"],
             )

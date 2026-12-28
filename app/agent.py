@@ -78,7 +78,14 @@ def offline(q, sku):
         return REFUSAL
     if ambiguous(q):
         return CLARIFY
-    wants_preview = any(
+    # 否定词只在同一短句内约束补货动作，显式只读请求也不生成预览。
+    denied = re.search(
+        r"(?:不需要|不用|无需|不必|不要|别|不想|不打算|暂不|取消|禁止|停止)"
+        r"[^，,。；;！？!?]{0,12}(?:补货|补到|补足|预览|备货)"
+        r"|不补|仅查|只(?:想|需要|要)?(?:查|看)",
+        q,
+    )
+    wants_preview = not denied and any(
         x in q
         for x in (
             "补到",
@@ -87,7 +94,7 @@ def offline(q, sku):
             "补几",
             "补足",
             "怎么补",
-            "建议",
+            "补货建议",
             "要补",
             "备到",
         )
@@ -111,9 +118,9 @@ def offline(q, sku):
         return [("ranking", {})]
     if not sku:
         return CLARIFY
-    if wants_preview or "补" in q:
+    if wants_preview or (not denied and "补货" in q):
         return [("suggest", dict(sku=sku))]
-    if "为什么" in q:
+    if "为什么" in q or ("销量" in q and "库存" in q):
         return [("sales", dict(sku=sku)), ("inventory", dict(sku=sku))]
     return [("sales" if "销量" in q else "inventory", dict(sku=sku))]
 
@@ -261,6 +268,8 @@ class Loop:
                 status="done",
             )
         answer = "\n".join(dict.fromkeys(render(t["data"]) for t in results))
+        if sum("preview" in t["data"] for t in results) > 1:
+            answer = "有多份预览，请在审批与采购区选择一份确认提交。\n" + answer
         answer = answer[:2000]
         if MODE == "real":
             await stream_answer(model, answer, self.emit)

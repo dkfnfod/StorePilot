@@ -38,7 +38,13 @@ def test_upgrade():
                     "insert into sales(store,sku,qty) values('A','M',30),('A','M',30)"
                 )
                 db.execute("insert into refunds(sale,qty) values(1,2),(2,31)")
+                db.execute(
+                    "insert into conversations(id,preview) values('old','ambiguous')"
+                )
                 migrate("head")
+                assert db.execute(
+                    "select choices from conversations where id='old'"
+                ).fetchone() == ([],)
                 assert db.execute(
                     "select returned,actual from refund_audit order by id"
                 ).fetchall() == [(2, 2), (0, 31)]

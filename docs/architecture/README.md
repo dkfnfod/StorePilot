@@ -51,8 +51,8 @@ sequenceDiagram
  end
  U->>A: GET events，断线带 Last-Event-ID
  A-->>U: 依据、预览和完成
- U->>A: 同会话明确确认
- A->>D: 行锁消费 preview，写入 runs.preview_id
+ U->>A: 同会话确认，多份时指定 preview_id
+ A->>D: 行锁校验并消费 choices，写入 runs.preview_id
  A->>G: 只使用已绑定的不可变预览 ID
  G->>D: interrupt 持久化，随后事务写申请与 waiting
  M->>A: 独立认证，传申请 ID、版本和批准决定
@@ -90,6 +90,10 @@ erDiagram
  DOCS ||--o{ PREVIEWS : snapshot
  PREVIEWS o|--o{ RUNS : bound_confirmation
  SALES ||--|| REFUND_AUDIT : aggregate
+ CONVERSATIONS {
+   text id PK
+   jsonb choices
+ }
  RUNS {
    text id PK
    text cid FK

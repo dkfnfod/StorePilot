@@ -13,3 +13,7 @@ test_demo 让独立消费者保持停机。HTTP 已能查到一张 22 件采购�
 ## 测试夹具修正
 
 test_cancel 首次全量执行 11 通过、1 失败，日志 code=stale。新商品只有今天的销售，日均为零，不满足提交条件。把交易放到昨日，保留库存一件，既能提交也不改变主线排行。保留原业务口径。
+
+## 领取后进程消失
+
+运行 uv run python verify.py pytest tests/test_worker.py -v。test_takeover 领取后丢弃执行机会，第二次 claim 暂时为空。检查 lease 和 attempts。将租约调到一分钟前，再消费并让旧持有者回放。token 不匹配拒绝旧执行者，日报主键提供第二层保护。test_failure 故意输入非法日期，三轮失败后通过店长接口重置；如果没有先修正输入，重试仍会失败。

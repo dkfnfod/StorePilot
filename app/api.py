@@ -93,7 +93,9 @@ async def products(
 
 @api.get("/inventory")
 async def inventory(a: User, sku: str | None = None, low: bool = False):
-    return await catalog.facts(a.db, a.store, sku, low)
+    from .cache import inventory as cached
+
+    return await cached(a.db, a.store, sku, low)
 
 
 @api.post("/sales")
@@ -272,6 +274,63 @@ async def decide(a: User, i: str, data: Decision, r: Request):
 @api.get("/purchase-orders")
 async def orders(a: User):
     return await rows(a.db, "select * from orders where store=:s", s=a.store)
+
+
+from datetime import date
+from .worker import schedule
+from .db import one
+from .domain import clock
+
+
+class Report(BaseModel):
+    day: date
+
+
+@api.post("/reports")
+async def generate(a: User, r: Request, data: Report):
+    a.manager()
+    require(data.day < clock().date(), 422, "day", "只能生成已结束的营业日")
+    return await write(a, r, lambda: schedule(a.db, a.store, data.day))
+
+
+@api.get("/reports")
+async def reports(a: User):
+    return await rows(
+        a.db, "select * from reports where store=:s order by day desc", s=a.store
+    )
+
+
+@api.get("/jobs")
+async def jobs(a: User):
+    a.manager()
+    return await rows(
+        a.db,
+        "select id,kind,arg,status,attempts,error,lease from jobs where store=:s",
+        s=a.store,
+    )
+
+
+@api.post("/jobs/{i}/retry")
+async def retry(a: User, i: str, r: Request):
+    a.manager()
+
+    async def action():
+        job = await one(
+            a.db,
+            "select * from jobs where id=:i and store=:s for update",
+            i=i,
+            s=a.store,
+        )
+        require(job)
+        require(job["status"] == "failed", 409, "state", "只能重试失败任务")
+        await rows(
+            a.db,
+            "update jobs set status='ready',attempts=0,lease=now() where id=:i",
+            i=i,
+        )
+        return {"id": i}
+
+    return await write(a, r, action)
 
 
 app.include_router(api)

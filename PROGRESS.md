@@ -12,3 +12,5 @@ S06 · 版本化制度 · app/knowledge.py，真实 Qdrant 版本切换、停用
 
 S07 · 审批与检查点 · app/purchase.py、worker.py，空库 12 通过，受控故障见 docs/evidence · 复验 `uv run python verify.py pytest tests/test_purchase.py`
 
+S08 · 缓存与任务租约 · app/cache.py、worker.py，15 通过，专项复验 3 通过 · 复验 `uv run python verify.py pytest tests/test_worker.py`
+

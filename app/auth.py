@@ -78,6 +78,9 @@ async def actor(
         db, "select role from members where login=:u and store=:s", u=user, s=x_store
     )
     require(m)
+    from .cache import limit
+
+    await limit(user)
     return Actor(db, user, x_store, m["role"])
 
 

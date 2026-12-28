@@ -97,9 +97,13 @@ def test_cancel(client):
     )
     signin(c)
     assert c.post("sales", json={"TS-RED-S": 2}).status_code == 200
+
     async def historical():
         async with Session.begin() as db:
-            await rows(db,"update sales set at=at-interval '1 day' where sku='TS-RED-S'")
+            await rows(
+                db, "update sales set at=at-interval '1 day' where sku='TS-RED-S'"
+            )
+
     asyncio.run(historical())
     ask(c, cid, "TS-RED-S 补货")
     path = ask(c, cid, "确认提交")

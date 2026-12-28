@@ -128,7 +128,69 @@ async def new(a: User, r: Request):
 
 @api.get("/conversations/{cid}")
 async def history(a: User, cid: str):
-    return await a.conversation(cid)
+    c = await a.conversation(cid)
+    c["runs"] = await rows(
+        a.db, "select * from runs where cid=:c order by started", c=cid
+    )
+    return c
 
 
+from fastapi import BackgroundTasks, Header
+from fastapi.responses import StreamingResponse, FileResponse
+from fastapi.staticfiles import StaticFiles
+from . import runs, agent
+from .db import require
+
+
+class Question(BaseModel):
+    text: str = Field(min_length=1, max_length=800)
+
+
+@api.post("/conversations/{cid}/messages")
+async def message(cid: str, a: User, data: Question, r: Request, bg: BackgroundTasks):
+    return await write(a, r, lambda: runs.enqueue(a, cid, data.text, r.state.rid, bg))
+
+
+@api.get("/runs/{rid}")
+async def status(a: User, rid: str):
+    return await runs.owned(a, rid)
+
+
+@api.post("/runs/{rid}/cancel")
+async def cancel(a: User, rid: str, r: Request):
+    return await write(a, r, lambda: runs.cancel(a, rid))
+
+
+@api.post("/runs/{rid}/resume")
+async def resume(a: User, rid: str, bg: BackgroundTasks, r: Request):
+    async def action():
+        old = await runs.owned(a, rid)
+        require(old["status"] == "failed", 409, "state", "仅失败运行可重试")
+        return await runs.enqueue(a, old["cid"], old["q"], r.state.rid, bg)
+
+    return await write(a, r, action)
+
+
+@api.get("/runs/{rid}/events")
+async def events(a: User, rid: str, last: int = Header(0, alias="Last-Event-ID", ge=0)):
+    await runs.owned(a, rid)
+    return StreamingResponse(
+        runs.stream(rid, last),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+@app.get("/health")
+async def health(db: DB):
+    await rows(db, "select 1")
+    return {"mode": agent.MODE}
+
+
+@app.get("/")
+async def home():
+    return FileResponse("web/index.html")
+
+
+app.mount("/web", StaticFiles(directory="web"))
 app.include_router(api)

@@ -1,0 +1,132 @@
+import asyncio, json, logging
+from .agent import Loop, initial, run
+from .db import Session, one, rows, Problem, require
+from .auth import uid
+
+
+async def owned(a, rid):
+    x = await one(
+        a.db,
+        """select r.* from runs r join conversations c on c.id=r.cid
+    where r.id=:i and c.store=:s and c.owner=:u""",
+        i=rid,
+        s=a.store,
+        u=a.user,
+    )
+    require(x)
+    return x
+
+
+async def event(db, rid, kind, data):
+    await rows(
+        db,
+        "insert into events(run,kind,data) values(:i,:k,cast(:d as jsonb))",
+        i=rid,
+        k=kind,
+        d=json.dumps(data, ensure_ascii=False),
+    )
+
+
+async def enqueue(a, cid, q, request_id, bg):
+    await a.conversation(cid)
+    rid = uid()
+    await rows(
+        a.db,
+        "insert into runs(id,cid,q,request_id,status) values(:i,:c,:q,:r,'queued')",
+        i=rid,
+        c=cid,
+        q=q,
+        r=request_id,
+    )
+    bg.add_task(process, rid)
+    return dict(run_id=rid, conversation_id=cid, request_id=request_id)
+
+
+async def lock(db, rid):
+    return await one(db, "select * from runs where id=:i for update", i=rid)
+
+
+async def finish(db, rid, status, answer):
+    await rows(
+        db, "update runs set status=:s,answer=:a where id=:i", s=status, a=answer, i=rid
+    )
+    for i in range(0, len(answer), 24):
+        await event(db, rid, "delta", {"text": answer[i : i + 24]})
+    await event(db, rid, status, {})
+
+
+async def process(rid):
+    async def emit(kind, data):
+        async with Session.begin() as db:
+            require(
+                (await lock(db, rid))["status"] == "running",
+                409,
+                "cancel",
+                "任务已停止",
+            )
+            await event(db, rid, kind, data)
+
+    async with Session.begin() as db:
+        r = await one(
+            db,
+            "update runs set status='running', started=clock_timestamp() where id=:i and status='queued' returning *",
+            i=rid,
+        )
+        if not r:
+            return
+        c = await one(db, "select * from conversations where id=:c", c=r["cid"])
+    try:
+        thread = f"{c['store']}:{c['owner']}:{c['id']}"
+        result = await run(Loop(c["store"], emit), thread, initial(r["q"], c["sku"]))
+        async with Session.begin() as db:
+            if (await lock(db, rid))["status"] != "running":
+                return
+            await rows(
+                db,
+                "update conversations set sku=:k where id=:c",
+                k=result["sku"],
+                c=c["id"],
+            )
+            await finish(db, rid, "done", result["answer"])
+    except Exception as exc:
+        code = exc.code if isinstance(exc, Problem) else type(exc).__name__
+        logging.warning("run=%s request=%s code=%s", rid, r["request_id"], code)
+        async with Session.begin() as db:
+            if (await lock(db, rid))["status"] == "running":
+                await event(db, rid, "error", {"code": code})
+                await finish(
+                    db,
+                    rid,
+                    "failed",
+                    exc.detail if isinstance(exc, Problem) else "执行失败，请重试",
+                )
+
+
+async def stream(rid, last):
+    while True:
+        async with Session.begin() as db:
+            batch = await rows(
+                db,
+                "select id,kind,data from events where run=:i and id>:n order by id",
+                i=rid,
+                n=last,
+            )
+            status = await one(db, "select status from runs where id=:i", i=rid)
+        for e in batch:
+            last = e["id"]
+            yield f"id: {last}\ndata: {json.dumps(e, ensure_ascii=False)}\n\n"
+        if status["status"] not in ("queued", "running") and not batch:
+            async with Session.begin() as db:
+                if not await one(
+                    db, "select 1 from events where run=:i and id>:n", i=rid, n=last
+                ):
+                    return
+        await asyncio.sleep(0.08)
+
+
+async def cancel(a, rid):
+    await owned(a, rid)
+    r = await lock(a.db, rid)
+    require(r["status"] in ("queued", "running", "waiting"), 409, "state", "已结束")
+    await finish(a.db, rid, "cancelled", "已取消")
+    return {"status": "cancelled"}

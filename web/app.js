@@ -1,0 +1,58 @@
+const $=id=>document.getElementById(id)
+let headers={},cid,epoch=0
+function add(parent,text,tag='p'){
+ const el=document.createElement(tag);el.textContent=text;parent.append(el);return el
+}
+async function api(path,body,key=crypto.randomUUID()){
+ const res=await fetch('/api/v1/'+path,{method:body?'POST':'GET',headers:{...headers,'Content-Type':'application/json','Idempotency-Key':key},body:JSON.stringify(body)})
+ const data=await res.json()
+ if(!res.ok)throw Error(data.message+' · '+data.request_id)
+ return data
+}
+function warn(e){$('error').textContent=e.message}
+async function login(login){
+ epoch++; cid=null
+ for(const id of ['chat','orders','log','error'])$(id).replaceChildren()
+ const {token}=await api('auth',{login,password:'pilot-demo'})
+ headers={Authorization:'Bearer '+token,'X-Store':login=='other'?'B':'A'}
+ const m=(await api('me')).stores[0]
+ $('who').textContent=m.store+' 店 · '+(m.role=='manager'?'店长':'店员')+' · '+(await (await fetch('/health')).json()).mode
+ cid=(await api('conversations',{})).conversation_id
+}
+async function listen(id,version){
+ let last=0
+ const out=add($('chat'),'')
+ for(let attempt=0;attempt<4;attempt++){
+ try{
+ const r=await fetch('/api/v1/runs/'+id+'/events',{headers:{...headers,'Last-Event-ID':String(last)}})
+ if(!r.ok)throw Error('请重新登录')
+ let buf=''
+ for await(const part of r.body.pipeThrough(new TextDecoderStream())){
+ if(version!==epoch)return
+ buf+=part
+ const chunks=buf.split('\n\n');buf=chunks.pop()
+ for(const chunk of chunks){
+ const e=JSON.parse(chunk.split('data: ')[1]);last=e.id
+ if(e.kind=='delta')out.textContent+=e.data.text
+ else{
+ const d=add($('log'),'','details');add(d,e.kind+' '+(e.data.name||''),'summary');add(d,JSON.stringify(e.data,null,2),'pre')
+ }
+ $('chat').scrollTop=$('chat').scrollHeight
+ if(['done','waiting','failed','cancelled'].includes(e.kind))return
+ }
+ }
+ }catch(e){if(attempt===3)throw e}
+ }
+}
+async function ask(text){
+ if(!cid)throw Error('请先选择演示身份')
+ const version=epoch
+ $('error').replaceChildren()
+ const run=await api('conversations/'+cid+'/messages',{text})
+ if(version!==epoch)return
+ add($('chat'),text)
+ await listen(run.run_id,version)
+}
+$('users').onclick=e=>{if(e.target.dataset.user)login(e.target.dataset.user).catch(warn)}
+$('tips').onclick=e=>{if(e.target.tagName=='BUTTON')ask(e.target.textContent).catch(warn)}
+document.querySelector('form').onsubmit=e=>{e.preventDefault();ask($('q').value).catch(warn);$('q').value=''}

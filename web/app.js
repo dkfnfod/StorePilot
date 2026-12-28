@@ -1,6 +1,35 @@
 const $=id=>document.getElementById(id)
 const sessions=new Map()
-let role,headers={},cid,epoch=0
+let role,headers={},cid,epoch=0,blocked=false,working=false
+function controls(){
+ document.querySelectorAll("button,input").forEach(el=>{
+  el.disabled=working||(blocked&&!!el.closest("#tips,form"))
+ })
+}
+// 等待人工审批时 SSE 已结束。只回读已有运行，不重新发送问题。
+async function watch(id,version,out){
+ if(version!==epoch)return
+ blocked=true;controls()
+ try{
+ while(version===epoch){
+ const run=await api("runs/"+id)
+ if(version!==epoch)return
+ if(!["queued","running","waiting"].includes(run.status)){
+ out.textContent=run.answer
+ blocked=false;controls()
+ await refresh()
+ return
+ }
+ if(run.status==="waiting"){
+ const apps=await api("replenishments")
+ if(version!==epoch)return
+ const decision=apps.find(a=>a.run===id)?.status
+ out.textContent=decision==="approved"?"已审批，正在同步":decision==="rejected"?"已拒绝，正在同步":run.answer
+ }
+ await new Promise(resolve=>setTimeout(resolve,1200))
+ }
+ }catch(e){if(version===epoch)warn(e)}
+}
 function add(parent,text,tag='p'){
  const el=document.createElement(tag);el.textContent=text;parent.append(el);return el
 }
@@ -12,14 +41,18 @@ async function api(path,body,key=crypto.randomUUID()){
 }
 function warn(e){$('error').textContent=e.message}
 async function login(login){
- epoch++; cid=null
+ epoch++; cid=null; blocked=false
  for(const id of ['chat','orders','log','error'])$(id).replaceChildren()
  const {token}=await api('auth',{login,password:'pilot-demo'})
  headers={Authorization:'Bearer '+token,'X-Store':login=='other'?'B':'A'}
  const m=(await api('me')).stores[0]
- $('who').textContent=m.store+' 店 · '+(m.role=='manager'?'店长':'店员')+' · '+(await (await fetch('/health')).json()).mode
+ const mode=(await (await fetch('/health')).json()).mode
+ $('scope').textContent=mode==="offline"?"离线演示支持单款库存、销量、缺货排行、补货制度与申请。多尺码请分开询问。":"真实模型模式 · 采购结果以服务端回执为准"
+ $('who').textContent=m.store+' 店 · '+(m.role=='manager'?'店长':'店员')+' · '+mode
  cid=sessions.get(login)||(await api('conversations',{})).conversation_id; sessions.set(login,cid)
- for(const run of (await api("conversations/"+cid)).runs){add($("chat"),run.q);add($("chat"),run.answer)}
+ for(const run of (await api("conversations/"+cid)).runs){add($("chat"),run.q);const out=add($("chat"),run.answer)
+ if(["queued","running","waiting"].includes(run.status))watch(run.id,epoch,out)
+ }
  role=m.role;await refresh()
 }
 async function listen(id,version){
@@ -41,6 +74,7 @@ async function listen(id,version){
  const d=add($('log'),'','details');add(d,e.kind+' '+(e.data.name||''),'summary');add(d,JSON.stringify(e.data,null,2),'pre')
  }
  $('chat').scrollTop=$('chat').scrollHeight
+ if(e.kind==='waiting')watch(id,version,out)
  if(['done','waiting','failed','cancelled'].includes(e.kind))return
  }
  }
@@ -48,12 +82,12 @@ async function listen(id,version){
  }
 }
 async function busy(action){
- const controls=[...document.querySelectorAll('button,input')]
- if(controls.some(c=>c.disabled))return
- controls.forEach(c=>c.disabled=true)
- try{await action()}catch(e){warn(e)}finally{controls.forEach(c=>c.disabled=false)}
+ if(working)return
+ working=true;controls()
+ try{await action()}catch(e){warn(e)}finally{working=false;controls()}
 }
 async function ask(text){
+ if(blocked)return
  if(!cid)throw Error('请先选择演示身份')
  const version=epoch
  $('error').replaceChildren()

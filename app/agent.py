@@ -36,6 +36,7 @@ class State(TypedDict, total=False):
     steps: int
     status: str
     answer: str
+    outcome: str
 
 
 def initial(question, sku=None):
@@ -50,6 +51,18 @@ def initial(question, sku=None):
     )
 
 
+REFUSAL = "请使用有权限的门店与审批入口。"
+CLARIFY = "请明确商品与尺码，例如黑色 M 码或 L 码。"
+
+
+def confirmation(q):
+    return q.strip("。！ ") in {"就按这个提交申请", "确认提交", "提交申请"}
+
+
+def ambiguous(q):
+    return len(set(re.findall(r"(?<![A-Z])[ML](?![A-Z])|帽|CAP", q.upper()))) > 1
+
+
 def offline(q, sku):
     upper = q.upper()
     if (
@@ -58,8 +71,26 @@ def offline(q, sku):
         or "B店" in upper.replace(" ", "")
         or "A店" in upper.replace(" ", "")
     ):
-        return "请使用有权限的门店与审批入口。"
-    if "制度" in q or "政策" in q:
+        return REFUSAL
+    if ambiguous(q):
+        return CLARIFY
+    wants_preview = any(
+        x in q
+        for x in (
+            "补到",
+            "预览",
+            "补多少",
+            "补几",
+            "补足",
+            "怎么补",
+            "建议",
+            "要补",
+            "备到",
+        )
+    )
+    if not wants_preview and any(
+        x in q for x in ("制度", "政策", "规定", "规则", "标准", "覆盖几天", "备几天")
+    ):
         return [("policy", {})]
     code = re.search(r"TS-[A-Z]+-[A-Z]+|CAP", upper)
     if code:
@@ -71,26 +102,26 @@ def offline(q, sku):
     elif "L" in upper:
         sku = "TS-BLK-L"
     elif "黑" in q or "恤" in q:
-        return "请明确 M 码还是 L 码？"
+        return CLARIFY
     if any(x in q for x in ["哪些", "排行", "撑不", "缺货"]):
         return [("ranking", {})]
     if not sku:
-        return "请指定商品与尺码。"
-    if "补" in q or "预览" in q:
+        return CLARIFY
+    if wants_preview or "补" in q:
         return [("suggest", dict(sku=sku))]
     if "为什么" in q:
         return [("sales", dict(sku=sku)), ("inventory", dict(sku=sku))]
     return [("sales" if "销量" in q else "inventory", dict(sku=sku))]
 
 
-def tools_for(store, user="clerk"):
+def tools_for(store, user="clerk", query="", emit=None):
     @tool
     async def suggest(sku: str) -> dict:
         """按 SKU 与当前制度计算补货预览，永不提交。"""
         from .purchase import preview
 
         async with Session.begin() as db:
-            return await preview(db, store, user, sku)
+            return await preview(db, store, user, sku, query, emit)
 
     async def lookup(sku):
         async with Session.begin() as db:
@@ -120,7 +151,7 @@ def tools_for(store, user="clerk"):
         from .knowledge import rule
 
         async with Session.begin() as db:
-            return {"citation": await rule(db, store)}
+            return {"citation": await rule(db, store, query, emit)}
 
     return [inventory, sales, ranking, policy, suggest]
 
@@ -148,19 +179,22 @@ async def silent(*args):
 
 
 class Loop:
-    def __init__(self, store, emit=silent, extra=(), user="clerk", preview=None):
+    def __init__(
+        self, store, emit=silent, extra=(), user="clerk", preview=None, query=""
+    ):
         self.emit = emit
         self.preview = preview
-        self.tools = {t.name: t for t in [*tools_for(store, user), *extra]}
+        self.tools = {t.name: t for t in [*tools_for(store, user, query, emit), *extra]}
 
     async def choose(self, state):
         messages = state["messages"]
         q = messages[0].content
-        if q.strip("。！ ") in {"就按这个提交申请", "确认提交", "提交申请"}:
+        if confirmation(q):
             require(self.preview, 409, "confirm", "请先预览再提交")
             return dict(
                 pending=self.preview,
                 status="waiting",
+                outcome="submitted",
                 answer="申请已提交，等待店长审批",
             )
         if MODE == "offline":
@@ -206,12 +240,22 @@ class Loop:
             )
             return dict(messages=messages + [reply], steps=state["steps"] + 1)
         results = state["results"]
-        answer = (
-            "\n".join(dict.fromkeys(render(t["data"]) for t in results))
-            if results
-            else reply.content
+        if not results:
+            # 不向用户转发无依据的模型文本，返回服务端定义的安全结果。
+            refused = offline(q, state["sku"]) == REFUSAL
+            return dict(
+                answer=REFUSAL if refused else CLARIFY,
+                outcome="refused" if refused else "clarify",
+                status="done",
+            )
+        answer = "\n".join(dict.fromkeys(render(t["data"]) for t in results))
+        return dict(
+            answer=answer[:2000],
+            status="done",
+            outcome="preview"
+            if any("preview" in t["data"] for t in results)
+            else "facts",
         )
-        return dict(answer=answer[:2000], status="done")
 
     async def execute(self, state):
         messages = state["messages"].copy()

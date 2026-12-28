@@ -2,7 +2,7 @@ import asyncio
 import json
 import logging
 
-from .agent import Loop, initial, run
+from .agent import Loop, confirmation, initial, run
 from .auth import uid
 from .db import Problem, Session, one, require, rows
 from .purchase import submit
@@ -33,14 +33,27 @@ async def event(db, rid, kind, data):
 
 async def enqueue(a, cid, q, request_id, bg):
     await a.conversation(cid)
+    c = await one(
+        a.db, "select preview from conversations where id=:i for update", i=cid
+    )
+    active = await one(
+        a.db,
+        "select status from runs where cid=:c and status in ('queued','running','waiting')",
+        c=cid,
+    )
+    require(not active, 409, "syncing", "会话处理中或等待审批同步")
+    bound = c["preview"] if confirmation(q) else None
+    # 确认只能指向紧邻的成功预览，任何新输入均消费该指针。
+    await rows(a.db, "update conversations set preview=null where id=:i", i=cid)
     rid = uid()
     await rows(
         a.db,
-        "insert into runs(id,cid,q,request_id,status) values(:i,:c,:q,:r,'queued')",
+        "insert into runs(id,cid,q,request_id,status,preview_id) values(:i,:c,:q,:r,'queued',:p)",
         i=rid,
         c=cid,
         q=q,
         r=request_id,
+        p=bound,
     )
     bg.add_task(process, rid)
     return dict(run_id=rid, conversation_id=cid, request_id=request_id)
@@ -50,9 +63,14 @@ async def lock(db, rid):
     return await one(db, "select * from runs where id=:i for update", i=rid)
 
 
-async def finish(db, rid, status, answer):
+async def finish(db, rid, status, answer, outcome=None):
     await rows(
-        db, "update runs set status=:s,answer=:a where id=:i", s=status, a=answer, i=rid
+        db,
+        "update runs set status=:s,answer=:a,outcome=:o,finished=clock_timestamp() where id=:i",
+        o=outcome or status,
+        s=status,
+        a=answer,
+        i=rid,
     )
     for i in range(0, len(answer), 24):
         await event(db, rid, "delta", {"text": answer[i : i + 24]})
@@ -82,7 +100,9 @@ async def process(rid):
     try:
         thread = f"{c['store']}:{c['owner']}:{c['id']}"
         result = await run(
-            Loop(c["store"], emit, user=c["owner"], preview=c["preview"]),
+            Loop(
+                c["store"], emit, user=c["owner"], preview=r["preview_id"], query=r["q"]
+            ),
             thread,
             initial(r["q"], c["sku"]),
         )
@@ -107,7 +127,7 @@ async def process(rid):
                 k=result["sku"],
                 c=c["id"],
             )
-            await finish(db, rid, result["status"], result["answer"])
+            await finish(db, rid, result["status"], result["answer"], result["outcome"])
     except Exception as exc:
         code = exc.code if isinstance(exc, Problem) else type(exc).__name__
         logging.warning("run=%s request=%s code=%s", rid, r["request_id"], code)

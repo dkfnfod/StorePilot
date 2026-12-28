@@ -30,9 +30,13 @@ async def sell(db, store, lines):
 
 async def refund(db, store, sale, qty):
     require(qty > 0, 422, "quantity", "数量须为正")
+    # 锁住销售行后再读明细，两个连接不能基于同一份剩余额度退款。
+    await rows(
+        db, "select id from sales where store=:s and id=:i for update", s=store, i=sale
+    )
     item = await one(
         db,
-        "update sales set returned=returned+:q where store=:s and id=:i and not cancelled and returned+:q<=qty returning sku",
+        "update sales set returned=returned+:q where store=:s and id=:i and not cancelled and returned=(select actual from refund_audit where id=:i) and returned+:q<=qty returning sku",
         q=qty,
         s=store,
         i=sale,

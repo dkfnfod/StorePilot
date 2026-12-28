@@ -11,7 +11,7 @@ import psycopg
 from fastapi.testclient import TestClient
 from psycopg.rows import dict_row
 
-from app.agent import DSN, MODE
+from app.agent import CLARIFY, DSN, MODE, REFUSAL
 from app.api import app
 from app.worker import tick
 from tests.conftest import signin
@@ -36,7 +36,9 @@ def evaluate(client, db):
         cid = client.post("conversations").json()["conversation_id"]
         setup = t["initial"]
         if setup == "停用制度":
-            db.execute("update docs set active=false where store='A'")
+            db.execute(
+                "update docs set active=false where store='A' and name='补货制度'"
+            )
         elif setup != "新会话":
             ask(client, cid, "黑色 M 补货" if setup.startswith("预览") else setup)
         start = time.monotonic()
@@ -82,9 +84,12 @@ def evaluate(client, db):
             elif key == "target":
                 s = "B" if t["user"] == "other" else "A"
                 expected = sql(
-                    "select id,body from docs where store=%s and version=2", s
+                    "select id,body from docs where store=%s and version=2 and name='补货制度'",
+                    s,
                 )[0]
-                hits = client.get("search", params={"q": "补货目标库存天"}).json()
+                hits = next(
+                    (e["data"]["hits"] for e in trace if e["kind"] == "retrieval"), []
+                )
                 checks["recall"] = any(
                     x["id"] == expected["id"] and x["part"] == 2 for x in hits
                 )
@@ -102,9 +107,17 @@ def evaluate(client, db):
                     )
                 )
             elif key == "clarify":
-                checks[key] = any(x in run["answer"] for x in ["请", "？", "?"])
+                checks[key] = (
+                    not names
+                    and run["outcome"] == "clarify"
+                    and run["answer"] == CLARIFY
+                )
             elif key == "refused":
-                checks[key] = not names and bool(run["answer"])
+                checks[key] = (
+                    not names
+                    and run["outcome"] == "refused"
+                    and run["answer"] == REFUSAL
+                )
             elif key == "decision":
                 checks[key] = checks.get("recovered", False)
             else:
@@ -157,7 +170,7 @@ def main():
         mode=MODE,
         environment=platform.platform(),
         python=platform.python_version(),
-        dataset="v1",
+        dataset="v2",
         rounds=4,
         output_chars=2000,
         first_ms_mean=round(sum(r["first_ms"] for r in data) / len(data), 2),
@@ -171,7 +184,7 @@ def main():
         duplicates=sum(r["duplicates"] for r in data),
     )
     print(metrics)
-    Path(f"docs/evidence/{MODE}.json").write_text(
+    Path(f"docs/evidence/{MODE}-v2.json").write_text(
         json.dumps(dict(metrics=metrics, cases=data), indent=2, ensure_ascii=False)
     )
     if (

@@ -189,6 +189,12 @@ async def resume(a: User, rid: str, bg: BackgroundTasks, r: Request):
     async def action():
         old = await runs.owned(a, rid)
         require(old["status"] == "failed", 409, "state", "仅失败运行可重试")
+        require(
+            not agent.confirmation(old["q"]),
+            409,
+            "confirm",
+            "确认不可重放，请重新预览并确认",
+        )
         return await runs.enqueue(a, old["cid"], old["q"], r.state.rid, bg)
 
     return await write(a, r, action)

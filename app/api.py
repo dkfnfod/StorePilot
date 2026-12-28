@@ -193,4 +193,39 @@ async def home():
 
 
 app.mount("/web", StaticFiles(directory="web"))
+from . import knowledge
+
+
+class Document(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    version: PositiveInt
+    body: str = Field(min_length=1, max_length=12000)
+
+
+@api.post("/documents")
+async def document(a: User, r: Request, data: Document):
+    a.manager()
+    return await write(a, r, lambda: knowledge.add(a.db, a.store, **data.model_dump()))
+
+
+@api.get("/documents")
+async def documents(a: User):
+    return await rows(a.db, "select * from docs where store=:s", s=a.store)
+
+
+class Switch(BaseModel):
+    active: bool
+
+
+@api.patch("/documents/{i}")
+async def toggle(a: User, i: str, data: Switch, r: Request):
+    a.manager()
+    return await write(a, r, lambda: knowledge.activate(a.db, a.store, i, data.active))
+
+
+@api.get("/search")
+async def search(a: User, q: str = Query(min_length=1, max_length=200)):
+    return await knowledge.search(a.db, a.store, q)
+
+
 app.include_router(api)

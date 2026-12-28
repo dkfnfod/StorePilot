@@ -8,3 +8,5 @@ S04 · 工具循环与图 · app/agent.py 与 examples/native.py 同轨迹，5 �
 
 S05 · 可续读事件流 · app/runs.py、web/，6 项通过，examples/reconnect.py 实测首事件 23 后续读至 done · 复验 `uv run pytest tests/test_stream.py`
 
+S06 · 版本化制度 · app/knowledge.py，真实 Qdrant 版本切换、停用通过，共 7 项 · 复验 `uv run pytest tests/test_docs.py`
+

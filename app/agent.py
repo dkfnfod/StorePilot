@@ -51,6 +51,8 @@ def offline(q, sku):
         or "A店" in upper.replace(" ", "")
     ):
         return "请使用有权限的门店与审批入口。"
+    if "制度" in q or "政策" in q:
+        return [("policy", {})]
     code = re.search(r"TS-[A-Z]+-[A-Z]+|CAP", upper)
     if code:
         sku = code.group()
@@ -94,10 +96,21 @@ def tools_for(store):
         async with Session.begin() as db:
             return {"items": await facts(db, store, low=True)}
 
-    return [inventory, sales, ranking]
+    @tool
+    async def policy() -> dict:
+        """查补货制度。"""
+        from .knowledge import rule
+
+        async with Session.begin() as db:
+            return {"citation": await rule(db, store)}
+
+    return [inventory, sales, ranking, policy]
 
 
 def render(d):
+    if "citation" in d:
+        ref = d["citation"]
+        return f"《{ref['name']}》v{ref['version']} §{ref['part']} {ref['text']}"
     if "items" in d:
         return "\n".join(render(p) for p in d["items"]) or "没有不足三天的商品"
     days = d["days"]
@@ -199,6 +212,8 @@ class Loop:
                         raise
                     await asyncio.sleep(0.05 * 2**attempt)
             item.update(data=data, ms=round(1000 * (time.monotonic() - start)))
+            if "citation" in data:
+                await self.emit("citation", data["citation"])
             results.append(item)
             await self.emit("tool_end", item)
             messages.append(

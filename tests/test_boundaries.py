@@ -137,3 +137,17 @@ async def test_untrusted_model(bad, monkeypatch):
     result = await agent.Loop("A").choose(agent.initial("白帽还有多少"))
     assert result["answer"] == agent.CLARIFY and result["outcome"] == "clarify"
     fake.bind_tools.return_value.ainvoke.assert_awaited_once()
+
+
+async def test_existing_over_refund_blocked():
+    from app.catalog import refund
+
+    async with Session.begin() as db:
+        sale = (await one(db, "select id from sales where store='A' and qty=30"))["id"]
+        await rows(db, "insert into refunds(sale,qty) values(:i,29)", i=sale)
+        with pytest.raises(Problem) as exc:
+            await refund(db, "A", sale, 1)
+        assert exc.value.status == 409
+        assert (await one(db, "select actual from refund_audit where id=:i", i=sale))[
+            "actual"
+        ] == 31

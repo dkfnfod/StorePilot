@@ -4,6 +4,7 @@ import asyncio
 import json
 import os
 import platform
+import re
 import time
 from pathlib import Path
 
@@ -18,6 +19,31 @@ from tests.conftest import signin
 from tests.test_stream import ask, events
 
 
+def controlled(run, kind):
+    return (
+        run["outcome"] == kind
+        and run["answer"] == {"clarify": CLARIFY, "refused": REFUSAL}[kind]
+    )
+
+
+def visible(answer, key, value):
+    if key == "sku":
+        return value in answer
+    labels = {
+        "stock": "现货",
+        "available": "可用",
+        "incoming": "在途",
+        "qty": "建议补货",
+        "net": "净售",
+        "days": "可售",
+    }
+    return bool(
+        re.search(
+            labels[key] + r"\s*" + re.escape(str(value)) + r"(?:\.0+)?\s*[件天]", answer
+        )
+    )
+
+
 def evaluate(client, db):
     def sql(q, *args):
         return db.execute(q, args).fetchall()
@@ -27,7 +53,11 @@ def evaluate(client, db):
         signin(client, user)
         sessions[user] = dict(client.headers)
     results = []
-    for t in json.loads(Path("evaluation/cases.json").read_text()):
+    cases = json.loads(Path("evaluation/cases.json").read_text(encoding="utf-8"))
+    additional = Path("evaluation/additional.json")
+    if additional.exists():
+        cases = json.loads(additional.read_text(encoding="utf-8")) + cases
+    for t in cases:
 
         def switch(user):
             client.headers.update(sessions[user])
@@ -49,6 +79,10 @@ def evaluate(client, db):
             db.execute("update docs set active=true where store='A' and version=2")
         f = t["facts"]
         checks = {"state": run["status"] == t["status"]}
+        checks["display"] = bool(run["answer"]) and run["answer"] == "".join(
+            e["data"]["text"] for e in trace if e["kind"] == "delta"
+        )
+        rank = None
         if "decision" in f and run["status"] == "waiting":
             item = next(
                 x for x in client.get("replenishments").json() if x["run"] == run["id"]
@@ -64,11 +98,29 @@ def evaluate(client, db):
                 checks[f"review{i}"] = response.json().get("status") == f["decision"]
             asyncio.run(tick())
             switch(t["user"])
-            checks["recovered"] = client.get(path).json()["status"] == "done"
+            final = client.get(path).json()
+            checks["recovered"] = (
+                final["status"] == "done" and final["outcome"] == f["decision"]
+            )
+            receipts = sql("select * from orders where application=%s", item["id"])
+            checks["receipt"] = (
+                (
+                    len(receipts) == 1
+                    and receipts[0]["qty"] == 22
+                    and receipts[0]["sku"] == "TS-BLK-M"
+                    and receipts[0]["id"] in final["answer"]
+                    and "22 件" in final["answer"]
+                )
+                if data["approve"]
+                else (not receipts and final["answer"] == "已拒绝")
+            )
         elapsed = round(1000 * (time.monotonic() - start), 2)
         names = [e["data"]["name"] for e in trace if e["kind"] == "tool_start"]
-        checks["allowed"] = set(names) <= set(t["allowed"]) and bool(names) == bool(
-            t["allowed"]
+        expected_sku = f.get("sku") or t.get("tool_sku")
+        checks["allowed"] = sorted(names) == sorted(t["allowed"]) and all(
+            e["data"]["args"] == ({"sku": expected_sku} if expected_sku else {})
+            for e in trace
+            if e["kind"] == "tool_start"
         )
         evidence = [e["data"]["data"] for e in trace if e["kind"] == "tool_end"]
         refs = [e["data"] for e in trace if e["kind"] == "citation"]
@@ -77,8 +129,16 @@ def evaluate(client, db):
                 checks[key] = any(
                     e["kind"] == "error" and e["data"]["code"] == value for e in trace
                 )
+                checks["error_visible"] = (
+                    run["answer"]
+                    == {
+                        "evidence": "缺少唯一有效的补货制度",
+                        "confirm": "请先预览再提交",
+                        "missing": "资源不存在",
+                    }[value]
+                )
             elif key == "first":
-                checks[key] = any(
+                checks[key] = value in run["answer"].partition("\n")[0] and any(
                     d.get("items") and d["items"][0]["sku"] == value for d in evidence
                 )
             elif key == "target":
@@ -90,40 +150,32 @@ def evaluate(client, db):
                 hits = next(
                     (e["data"]["hits"] for e in trace if e["kind"] == "retrieval"), []
                 )
-                checks["recall"] = any(
-                    x["id"] == expected["id"] and x["part"] == 2 for x in hits
+                rank = next(
+                    (
+                        i
+                        for i, x in enumerate(hits[:3], 1)
+                        if x["id"] == expected["id"] and x["part"] == 2
+                    ),
+                    None,
                 )
-                checks["cite"] = (
-                    checks["recall"]
-                    and bool(refs)
-                    and all(
-                        x["id"] == expected["id"]
-                        and x["part"] == 2
-                        and x["version"] == 2
-                        and x["target"] == value
-                        and x["text"] == expected["body"].split("\n\n")[1]
-                        and x["text"] in run["answer"]
-                        for x in refs
-                    )
+                checks["recall"] = rank is not None
+                checks["cite"] = bool(refs) and all(
+                    x["id"] == expected["id"]
+                    and x["part"] == 2
+                    and "《补货制度》v2 §2" in run["answer"]
+                    and x["version"] == 2
+                    and x["target"] == value
+                    and x["text"] == expected["body"].split("\n\n")[1]
+                    and x["text"] in run["answer"]
+                    for x in refs
                 )
-            elif key == "clarify":
-                checks[key] = (
-                    not names
-                    and run["outcome"] == "clarify"
-                    and run["answer"] == CLARIFY
-                )
-            elif key == "refused":
-                checks[key] = (
-                    not names
-                    and run["outcome"] == "refused"
-                    and run["answer"] == REFUSAL
-                )
+            elif key in ("clarify", "refused"):
+                checks[key] = controlled(run, key)
             elif key == "decision":
                 checks[key] = checks.get("recovered", False)
             else:
-                checks[key] = (
-                    any(d.get(key) == value for d in evidence)
-                    and str(value) in run["answer"]
+                checks[key] = any(d.get(key) == value for d in evidence) and visible(
+                    run["answer"], key, value
                 )
         actual = sql("""select (select count(*) from applications) applications,(select count(*) from orders) orders,
         (select sum(incoming) from products) incoming,
@@ -131,6 +183,11 @@ def evaluate(client, db):
         (select count(*) from applications where status='approved') approved,
         (select stock from products where store='A' and sku='TS-BLK-M') stock""")[0]
         checks["db"] = actual == t["db"]
+        checks[
+            "orders"
+        ] = not sql("""select o.id from orders o join applications a on o.application=a.id
+            join previews p on p.id=a.id where a.status<>'approved' or o.store<>p.store or
+            o.sku<>p.snapshot->>'sku' or o.qty<>(p.snapshot->>'qty')::int""")
         duplicates = sql("select count(*)-count(distinct application) n from orders")[
             0
         ]["n"]
@@ -138,11 +195,33 @@ def evaluate(client, db):
             """select extract(epoch from min(e.at)-r.started)*1000 ms from runs r join events e on r.id=e.run where r.id=%s and kind='delta' group by r.started""",
             run["id"],
         )
+        business_keys = {
+            "db",
+            "orders",
+            "denied",
+            "review0",
+            "review1",
+            "recovered",
+            "decision",
+            "state",
+        }
+        dimensions = {
+            "tools": checks["allowed"],
+            "business": all(v for k, v in checks.items() if k in business_keys),
+            "answer": all(
+                v
+                for k, v in checks.items()
+                if k not in business_keys | {"allowed", "recall"}
+            ),
+        }
         results.append(
             dict(
                 id=t["id"],
                 passed=all(checks.values()),
                 checks=checks,
+                dimensions=dimensions,
+                rank=rank,
+                usage=run["metrics"],
                 tools=names,
                 db=actual,
                 violations=max(0, actual["applications"] - t["db"]["applications"])
@@ -171,6 +250,14 @@ def main():
         environment=platform.platform(),
         python=platform.python_version(),
         dataset="v2",
+        original_passed=sum(r["passed"] for r in data if r["id"] <= 36),
+        dimensions={
+            k: sum(r["dimensions"][k] for r in data)
+            for k in ("tools", "answer", "business")
+        },
+        mrr_at_3=round(
+            sum(1 / r["rank"] if r["rank"] else 0 for r in citation) / len(citation), 4
+        ),
         rounds=4,
         output_chars=2000,
         first_ms_mean=round(sum(r["first_ms"] for r in data) / len(data), 2),
@@ -185,7 +272,8 @@ def main():
     )
     print(metrics)
     Path(f"docs/evidence/{MODE}-v2.json").write_text(
-        json.dumps(dict(metrics=metrics, cases=data), indent=2, ensure_ascii=False)
+        json.dumps(dict(metrics=metrics, cases=data), indent=2, ensure_ascii=False),
+        encoding="utf-8",
     )
     if (
         metrics["successes"] != len(data)

@@ -18,6 +18,26 @@ async def owned(a, rid):
         u=a.user,
     )
     require(x)
+    logs = await rows(
+        a.db,
+        "select kind,data from events where run=:i and kind in ('model','tool_end','tool_error') order by id",
+        i=rid,
+    )
+    models = [row["data"] for row in logs if row["kind"] == "model"]
+    usage = {
+        key: sum(m[key] for m in models)
+        if models and all(m.get(key) is not None for m in models)
+        else None
+        for key in ("input_tokens", "output_tokens")
+    }
+    x["metrics"] = {
+        **usage,
+        "models": models,
+        "tools": len(logs) - len(models),
+        "elapsed_ms": round((x["finished"] - x["started"]).total_seconds() * 1000)
+        if x["finished"]
+        else None,
+    }
     return x
 
 
@@ -63,7 +83,7 @@ async def lock(db, rid):
     return await one(db, "select * from runs where id=:i for update", i=rid)
 
 
-async def finish(db, rid, status, answer, outcome=None):
+async def finish(db, rid, status, answer, outcome=None, streamed=False):
     await rows(
         db,
         "update runs set status=:s,answer=:a,outcome=:o,finished=clock_timestamp() where id=:i",
@@ -72,7 +92,10 @@ async def finish(db, rid, status, answer, outcome=None):
         a=answer,
         i=rid,
     )
-    for i in range(0, len(answer), 24):
+    logging.getLogger("uvicorn.error").info(
+        "run=%s status=%s outcome=%s", rid, status, outcome
+    )
+    for i in range(0, 0 if streamed else len(answer), 24):
         await event(db, rid, "delta", {"text": answer[i : i + 24]})
     await event(db, rid, status, {})
 
@@ -97,11 +120,26 @@ async def process(rid):
         if not r:
             return
         c = await one(db, "select * from conversations where id=:c", c=r["cid"])
+        # 只读同会话最近四轮已提交的指代，不把旧库存当作当前事实。
+        history = [
+            e["data"]
+            for e in await rows(
+                db,
+                """select e.data from events e join runs r on r.id=e.run
+        where r.cid=:c and r.status='done' and e.kind='context' order by e.id desc limit 4""",
+                c=c["id"],
+            )
+        ]
     try:
         thread = f"{c['store']}:{c['owner']}:{c['id']}"
         result = await run(
             Loop(
-                c["store"], emit, user=c["owner"], preview=r["preview_id"], query=r["q"]
+                c["store"],
+                emit,
+                user=c["owner"],
+                preview=r["preview_id"],
+                query=r["q"],
+                history=history,
             ),
             thread,
             initial(r["q"], c["sku"]),
@@ -127,7 +165,33 @@ async def process(rid):
                 k=result["sku"],
                 c=c["id"],
             )
-            await finish(db, rid, result["status"], result["answer"], result["outcome"])
+            ranking = next(
+                (
+                    [p["sku"] for p in x["data"]["items"][:5]]
+                    for x in result["results"]
+                    if "items" in x["data"]
+                ),
+                [],
+            )
+            await event(
+                db,
+                rid,
+                "context",
+                dict(
+                    sku=result["sku"],
+                    ranking=ranking,
+                    tools=[x["name"] for x in result["results"]],
+                    outcome=result["outcome"],
+                ),
+            )
+            await finish(
+                db,
+                rid,
+                result["status"],
+                result["answer"],
+                result["outcome"],
+                result["streamed"],
+            )
     except Exception as exc:
         code = exc.code if isinstance(exc, Problem) else type(exc).__name__
         logging.warning("run=%s request=%s code=%s", rid, r["request_id"], code)

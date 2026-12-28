@@ -74,6 +74,7 @@ async function listen(id,version){
  const d=add($('log'),'','details');add(d,e.kind+' '+(e.data.name||''),'summary');add(d,JSON.stringify(e.data,null,2),'pre')
  }
  $('chat').scrollTop=$('chat').scrollHeight
+ if(["failed","cancelled"].includes(e.kind))out.textContent=(await api("runs/"+id)).answer
  if(e.kind==='waiting')watch(id,version,out)
  if(['done','waiting','failed','cancelled'].includes(e.kind))return
  }

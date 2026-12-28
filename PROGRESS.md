@@ -10,3 +10,5 @@ S05 · 可续读事件流 · app/runs.py、web/，6 项通过，examples/reconne
 
 S06 · 版本化制度 · app/knowledge.py，真实 Qdrant 版本切换、停用通过，共 7 项 · 复验 `uv run pytest tests/test_docs.py`
 
+S07 · 审批与检查点 · app/purchase.py、worker.py，空库 12 通过，受控故障见 docs/evidence · 复验 `uv run python verify.py pytest tests/test_purchase.py`
+

@@ -1,6 +1,7 @@
 """单智能体：工具只捕获已验证的身份，不接受模型指定门店。"""
 
 import asyncio, json, os, time, re
+from langgraph.types import interrupt
 from typing import TypedDict
 from langchain_core.tools import tool
 from langchain_core.messages import HumanMessage, AIMessage, ToolMessage, SystemMessage
@@ -68,12 +69,22 @@ def offline(q, sku):
         return [("ranking", {})]
     if not sku:
         return "请指定商品与尺码。"
+    if "补" in q or "预览" in q:
+        return [("suggest", dict(sku=sku))]
     if "为什么" in q:
         return [("sales", dict(sku=sku)), ("inventory", dict(sku=sku))]
     return [("sales" if "销量" in q else "inventory", dict(sku=sku))]
 
 
-def tools_for(store):
+def tools_for(store, user="clerk"):
+    @tool
+    async def suggest(sku: str) -> dict:
+        """按 SKU 与当前制度计算补货预览，永不提交。"""
+        from .purchase import preview
+
+        async with Session.begin() as db:
+            return await preview(db, store, user, sku)
+
     async def lookup(sku):
         async with Session.begin() as db:
             data = await facts(db, store, sku)
@@ -104,10 +115,14 @@ def tools_for(store):
         async with Session.begin() as db:
             return {"citation": await rule(db, store)}
 
-    return [inventory, sales, ranking, policy]
+    return [inventory, sales, ranking, policy, suggest]
 
 
 def render(d):
+    if "preview" in d:
+        return f"{d['sku']} 建议补货 {d['qty']} 件（仅预览） · " + render(
+            {"citation": d["citation"]}
+        )
     if "citation" in d:
         ref = d["citation"]
         return f"《{ref['name']}》v{ref['version']} §{ref['part']} {ref['text']}"
@@ -125,13 +140,21 @@ async def silent(*args):
 
 
 class Loop:
-    def __init__(self, store, emit=silent, extra=()):
+    def __init__(self, store, emit=silent, extra=(), user="clerk", preview=None):
         self.emit = emit
-        self.tools = {t.name: t for t in [*tools_for(store), *extra]}
+        self.preview = preview
+        self.tools = {t.name: t for t in [*tools_for(store, user), *extra]}
 
     async def choose(self, state):
         messages = state["messages"]
         q = messages[0].content
+        if q.strip("。！ ") in {"就按这个提交申请", "确认提交", "提交申请"}:
+            require(self.preview, 409, "confirm", "请先预览再提交")
+            return dict(
+                pending=self.preview,
+                status="waiting",
+                answer="申请已提交，等待店长审批",
+            )
         if MODE == "offline":
             plan = offline(q, state["sku"]) if not state["results"] else ""
             if isinstance(plan, str):
@@ -230,9 +253,17 @@ class Loop:
         graph = StateGraph(State)
         graph.add_node("choose", self.choose)
         graph.add_node("tools", self.execute)
+
+        def wait(state):
+            decision = interrupt({"application": state["pending"]})
+            return dict(status="done", answer=decision)
+
+        graph.add_node("wait", wait)
+        graph.add_edge("wait", END)
         graph.add_edge(START, "choose")
         graph.add_conditional_edges(
-            "choose", lambda x: END if x["status"] == "done" else "tools"
+            "choose",
+            lambda x: {"done": END, "waiting": "wait"}.get(x["status"], "tools"),
         )
         graph.add_edge("tools", "choose")
         return graph.compile(checkpointer=cp)

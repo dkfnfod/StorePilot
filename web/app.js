@@ -1,5 +1,6 @@
 const $=id=>document.getElementById(id)
-let headers={},cid,epoch=0
+const sessions=new Map()
+let role,headers={},cid,epoch=0
 function add(parent,text,tag='p'){
  const el=document.createElement(tag);el.textContent=text;parent.append(el);return el
 }
@@ -17,7 +18,9 @@ async function login(login){
  headers={Authorization:'Bearer '+token,'X-Store':login=='other'?'B':'A'}
  const m=(await api('me')).stores[0]
  $('who').textContent=m.store+' 店 · '+(m.role=='manager'?'店长':'店员')+' · '+(await (await fetch('/health')).json()).mode
- cid=(await api('conversations',{})).conversation_id
+ cid=sessions.get(login)||(await api('conversations',{})).conversation_id; sessions.set(login,cid)
+ for(const run of (await api("conversations/"+cid)).runs){add($("chat"),run.q);add($("chat"),run.answer)}
+ role=m.role;await refresh()
 }
 async function listen(id,version){
  let last=0
@@ -52,7 +55,28 @@ async function ask(text){
  if(version!==epoch)return
  add($('chat'),text)
  await listen(run.run_id,version)
+ if(version===epoch)await refresh()
 }
 $('users').onclick=e=>{if(e.target.dataset.user)login(e.target.dataset.user).catch(warn)}
 $('tips').onclick=e=>{if(e.target.tagName=='BUTTON')ask(e.target.textContent).catch(warn)}
 document.querySelector('form').onsubmit=e=>{e.preventDefault();ask($('q').value).catch(warn);$('q').value=''}
+async function refresh(){
+ const v=epoch
+ const apps=await api('replenishments'),orders=await api('purchase-orders')
+ if(v!==epoch)return
+ const root=$('orders');root.replaceChildren()
+ add(root,'03　审批与采购','small')
+ add(root,'刷新','button').onclick=()=>refresh().catch(warn)
+ for(const a of apps){
+ const s=a.snapshot
+ add(root,s.sku+' × '+s.qty+' · '+a.status+' · '+a.owner)
+ add(root,s.citation.text+' v'+s.citation.version)
+ if(role==='manager'&&a.status==='pending'){
+ for(const approve of [true,false]){
+ const key=crypto.randomUUID()
+ add(root,approve?'批准':'拒绝','button').onclick=()=>api('replenishments/'+a.id+'/decision',{approve,version:a.version},key).then(refresh).catch(warn)
+ }
+ }
+ }
+ for(const o of orders)add(root,'内部单 '+o.id.slice(0,8)+' · '+o.sku+' 在途 +'+o.qty)
+}

@@ -228,4 +228,50 @@ async def search(a: User, q: str = Query(min_length=1, max_length=200)):
     return await knowledge.search(a.db, a.store, q)
 
 
+from . import purchase
+
+
+class Item(BaseModel):
+    sku: str
+
+
+class Confirm(BaseModel):
+    preview: str
+    confirm: bool
+
+
+class Decision(BaseModel):
+    version: PositiveInt
+    approve: bool
+
+
+@api.post("/replenishments/preview")
+async def preview(a: User, data: Item, r: Request):
+    return await write(a, r, lambda: purchase.preview(a.db, a.store, a.user, data.sku))
+
+
+@api.post("/replenishments")
+async def submit(a: User, data: Confirm, r: Request):
+    require(data.confirm, 409, "confirm", "请明确确认")
+    return await write(
+        a, r, lambda: purchase.submit(a.db, a.store, a.user, data.preview)
+    )
+
+
+@api.get("/replenishments")
+async def applications(a: User):
+    return await purchase.applications(a)
+
+
+@api.post("/replenishments/{i}/decision")
+async def decide(a: User, i: str, data: Decision, r: Request):
+    a.manager()
+    return await write(a, r, lambda: purchase.decide(a, i, data.version, data.approve))
+
+
+@api.get("/purchase-orders")
+async def orders(a: User):
+    return await rows(a.db, "select * from orders where store=:s", s=a.store)
+
+
 app.include_router(api)

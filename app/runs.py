@@ -2,6 +2,7 @@ import asyncio, json, logging
 from .agent import Loop, initial, run
 from .db import Session, one, rows, Problem, require
 from .auth import uid
+from .purchase import submit
 
 
 async def owned(a, rid):
@@ -77,17 +78,33 @@ async def process(rid):
         c = await one(db, "select * from conversations where id=:c", c=r["cid"])
     try:
         thread = f"{c['store']}:{c['owner']}:{c['id']}"
-        result = await run(Loop(c["store"], emit), thread, initial(r["q"], c["sku"]))
+        result = await run(
+            Loop(c["store"], emit, user=c["owner"], preview=c["preview"]),
+            thread,
+            initial(r["q"], c["sku"]),
+        )
         async with Session.begin() as db:
             if (await lock(db, rid))["status"] != "running":
                 return
+            preview = next(
+                (
+                    t["data"]["preview"]
+                    for t in reversed(result["results"])
+                    if "preview" in t["data"]
+                ),
+                None,
+            )
+            if result["pending"]:
+                await submit(db, c["store"], c["owner"], result["pending"], rid)
+                await event(db, rid, "application", {"id": result["pending"]})
             await rows(
                 db,
-                "update conversations set sku=:k where id=:c",
+                "update conversations set sku=:k,preview=:p where id=:c",
+                p=preview,
                 k=result["sku"],
                 c=c["id"],
             )
-            await finish(db, rid, "done", result["answer"])
+            await finish(db, rid, result["status"], result["answer"])
     except Exception as exc:
         code = exc.code if isinstance(exc, Problem) else type(exc).__name__
         logging.warning("run=%s request=%s code=%s", rid, r["request_id"], code)
@@ -128,5 +145,12 @@ async def cancel(a, rid):
     await owned(a, rid)
     r = await lock(a.db, rid)
     require(r["status"] in ("queued", "running", "waiting"), 409, "state", "已结束")
+    if r["status"] == "waiting":
+        changed = await one(
+            a.db,
+            "update applications set status='cancelled',version=version+1 where run=:i and status='pending' returning id",
+            i=rid,
+        )
+        require(changed, 409, "state", "已经审批")
     await finish(a.db, rid, "cancelled", "已取消")
     return {"status": "cancelled"}
